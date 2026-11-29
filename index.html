@@ -128,7 +128,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #mdl form{background:var(--card);padding:16px;border-radius:12px;width:min(360px,100%);display:flex;flex-direction:column;gap:10px}
 #mdl input,#mdl textarea{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);width:100%;height:auto}
 </style>
-<style>
+<style id="pro">
 :root{--bg:#eef2f6;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#dde3ea;--acc:#1e40af;--wk:#f3f6fa;--today:#fff7d6;--crit:#fef2f2;--critln:#fca5a5;--red:#b91c1c}
 @media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e2e8f0;--mute:#94a3b8;--line:#243045;--acc:#60a5fa;--wk:#162033;--today:#3b3516;--crit:#2d1b1e;--critln:#7f3a3a;--red:#fca5a5}}
 body{font-family:'Sarabun','Segoe UI',Tahoma,sans-serif;-webkit-font-smoothing:antialiased}
@@ -171,6 +171,7 @@ input.tn,textarea,select.st{border-radius:6px}
   <div id="acts">
   <label class="btn pri">อัพรูป (จัดลงวันอัตโนมัติ)<input id="bulk" type="file" accept="image/*" multiple hidden></label>
   <button id="pdfb">PDF เดือนนี้</button>
+  <button id="skinb">ธีม</button>
   <button id="facb">โรงงาน</button>
   <button id="syncb">ตั้งค่าซิงก์</button>
   <button id="exp">สำรองข้อมูล</button>
@@ -533,6 +534,18 @@ document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Dat
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
 document.getElementById('bulk').onchange=async e=>{await handleFiles(e.target.files,null);e.target.value=''};
 document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
+function applySkin(){
+  let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
+  document.getElementById('pro').disabled=(v==='classic');
+  document.getElementById('skinb').textContent=v==='classic'?'ธีม: เดิม':'ธีม: มืออาชีพ';
+  const t=document.querySelector('meta[name=theme-color]');if(t)t.content=v==='classic'?'#0b6cc0':'#0f172a';
+}
+document.getElementById('skinb').onclick=()=>{
+  let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
+  try{localStorage.setItem('skin',v==='classic'?'pro':'classic')}catch(e){}
+  applySkin();
+};
+applySkin();
 document.getElementById('facb').onclick=openFacs;
 function openFacs(){
   const m=h('div',{id:'mdl'});
