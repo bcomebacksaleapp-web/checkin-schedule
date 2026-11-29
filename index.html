@@ -37,6 +37,7 @@ th.lbl,td.lbl{position:sticky;left:0;z-index:4;background:var(--card);min-width:
 thead th.lbl{z-index:6}
 th.d,td.d{min-width:180px;width:180px}
 th.d small{display:block;color:var(--mute);font-weight:400}
+th.d .rn{display:block;min-height:18px;font-size:14px}
 .we{background:var(--wk)}
 th.today{background:var(--today)}
 td.we{background:var(--wk)}
@@ -168,14 +169,15 @@ async function getWeather(date,lat,lng){
   }
   return null;
 }
+function setRn(k,on){const e=document.querySelector(`th[data-d="${k}"] .rn`);if(e)e.textContent=on?'🌧':''}
 function rainTick(k,w){
   const r=days[k]||{date:k};
   const auto=!!(w&&w.rain>=1);
   const on=r.rainTick!==undefined?r.rainTick:auto;
-  const cb=h('input',{type:'checkbox'});cb.checked=on;
+  const cb=h('input',{type:'checkbox'});cb.checked=on;setRn(k,on);
   const lab=h('label',{class:'rt'+(on?' on':'')},cb,on?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?');
   cb.onchange=async()=>{const x=days[k]||{date:k};x.rainTick=cb.checked;await save(x);
-    lab.className='rt'+(cb.checked?' on':'');lab.lastChild.textContent=cb.checked?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?'};
+    lab.className='rt'+(cb.checked?' on':'');setRn(k,cb.checked);lab.lastChild.textContent=cb.checked?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?'};
   return lab;
 }
 function wxCell(el,w,k){
@@ -258,7 +260,7 @@ function render(){
   const wxJobs=[];
   for(let d=1;d<=n;d++){
     const k=key(y,m,d),dow=new Date(y,m,d).getDay(),we=dow===0||dow===6,r=days[k]||{};
-    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')},String(d),h('small',{},TH_D[dow])));
+    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'🌧':'')));
     // photo
     const ph=h('div',{class:'photo'+(r.photo?' has':'')});
     if(r.photo){
