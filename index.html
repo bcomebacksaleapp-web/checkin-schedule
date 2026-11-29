@@ -188,7 +188,7 @@ function nearCache(type,lat,lng,R,date){
 async function putCache(c){cache=cache.filter(x=>x.key!==c.key);cache.push(c);await tx('cache','readwrite',s=>s.put(c))}
 
 function findFac(lat,lng){const c=nearCache('fac',lat,lng,FAC_R);return c?c.data:null}
-function autoFac(r){if(r.factory===undefined&&r.lat!=null){const n=findFac(r.lat,r.lng);if(n){r.factory=n;return true}}return false}
+function autoFac(r){if(r.factory===undefined&&r.lat!=null){const n=findFac(r.lat,r.lng);if(n){r.factory=n;r.factoryAuto=true;return true}}return false}
 async function upsertFac(lat,lng,name){
   if(!name)return;
   const c=nearCache('fac',lat,lng,FAC_R);
@@ -368,8 +368,10 @@ function render(){
           h('button',{onclick:()=>editCoord(k)},'แก้พิกัด')));
       const fi=h('input',{class:'tn',list:'facl',placeholder:'🏭 ชื่อโรงงาน (ดึงอัตโนมัติถ้าใกล้ที่เคยใส่)'});
       fi.value=r.factory||'';let ft;
-      fi.oninput=()=>{clearTimeout(ft);ft=setTimeout(async()=>{const x=days[k];x.factory=fi.value.trim();await save(x);await upsertFac(x.lat,x.lng,x.factory);refreshFacList()},500)};
-      mp.append(fi);
+      fi.oninput=()=>{clearTimeout(ft);ft=setTimeout(async()=>{const x=days[k];x.factory=fi.value.trim();x.factoryAuto=false;await save(x);await upsertFac(x.lat,x.lng,x.factory);refreshFacList();
+        let ch=false;for(const o of Object.values(days)){if(o.date!==k&&autoFac(o)){await save(o);ch=true}}
+        if(ch){toast('ใส่ชื่อโรงงานให้วันที่ใกล้เคียงอัตโนมัติแล้ว');laterRender()}},500)};
+      mp.append(fi,r.factoryAuto&&r.factory?h('div',{class:'small'},'✨ ดึงอัตโนมัติจากโรงงานที่อยู่ใกล้ (แก้ได้)'):null);
     }else mp.append(h('div',{class:'map',style:'display:flex;align-items:center;justify-content:center'},h('button',{onclick:()=>editCoord(k)},'＋ ใส่พิกัด')));
     // weather
     const wx=h('div',{class:'wx'});
