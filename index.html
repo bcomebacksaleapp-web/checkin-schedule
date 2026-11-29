@@ -206,9 +206,9 @@ function rainTick(k,w){
   const auto=!!(w&&w.rain>=1);
   const on=r.rainTick!==undefined?r.rainTick:auto;
   const cb=h('input',{type:'checkbox'});cb.checked=on;setRn(k,on);
-  const lab=h('label',{class:'rt'+(on?' on':'')},cb,on?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?');
+  const lab=h('label',{class:'rt'+(on?' on':'')},cb,on?'🌧 ฝนตก (ติ๊กแล้ว)':'ฝนตกหน้างาน?');
   cb.onchange=async()=>{const x=days[k]||{date:k};x.rainTick=cb.checked;await save(x);
-    lab.className='rt'+(cb.checked?' on':'');setRn(k,cb.checked);lab.lastChild.textContent=cb.checked?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?'};
+    lab.className='rt'+(cb.checked?' on':'');setRn(k,cb.checked);lab.lastChild.textContent=cb.checked?'🌧 ฝนตก (ติ๊กแล้ว)':'ฝนตกหน้างาน?'};
   return lab;
 }
 function wxCell(el,w,k){
