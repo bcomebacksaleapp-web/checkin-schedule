@@ -58,6 +58,8 @@ td.d>div{padding:6px}
 .wx .big{font-size:26px}
 .wx .hint{margin-top:6px;padding:4px 6px;border-radius:6px;background:#f59e0b22;color:var(--ink);font-size:12px}
 .tag{font-size:11px;color:var(--mute)}
+input.tn{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:6px 8px}
+input.tn.late{border-color:#f59e0b;background:#f59e0b22}
 textarea{width:100%;height:150px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;padding:6px}
 textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #sum li{color:var(--red)}
@@ -134,6 +136,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 const TH_M=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const TH_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const TH_D=['อา','จ','อ','พ','พฤ','ศ','ส'];
+const LATE_MIN=8*60+30; // เกินเวลานี้ถือว่าเข้างานช้า
 const PLACE_R=1, WX_R=5; // รัศมี cache (กม.)
 
 /* ---------- IndexedDB ---------- */
@@ -294,10 +297,12 @@ function render(){
     const k=key(y,m,d),dow=new Date(y,m,d).getDay(),we=dow===0||dow===6,r=days[k]||{};
     r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'🌧':'')));
     // photo
+    const t0=r.takenAt?new Date(r.takenAt):null;
+    const late=!!(t0&&t0.getHours()*60+t0.getMinutes()>LATE_MIN);
     const ph=h('div',{class:'photo'+(r.photo?' has':'')});
     if(r.photo){
       const tm=r.takenAt?new Date(r.takenAt):null;
-      const cap=tm?`${tm.getDate()} ${TH_S[tm.getMonth()]} ${tm.getFullYear()} · ${pad(tm.getHours())}:${pad(tm.getMinutes())}${r.timeSrc==='file'?' (จากไฟล์)':''}`:'';
+      const cap=tm?`${tm.getDate()} ${TH_S[tm.getMonth()]} ${tm.getFullYear()} · ${pad(tm.getHours())}:${pad(tm.getMinutes())}${r.timeSrc==='file'?' (จากไฟล์)':''}${late?' ⏰ เกิน 08:30':''}`:'';
       ph.append(h('img',{src:r.photo,alt:k}),
         h('div',{class:'cap'},cap,h('br'),r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
         h('div',{class:'tools'},
@@ -312,6 +317,9 @@ function render(){
     ph.ondragover=e=>{e.preventDefault();ph.classList.add('drag')};
     ph.ondragleave=()=>ph.classList.remove('drag');
     ph.ondrop=e=>{e.preventDefault();ph.classList.remove('drag');handleFiles(e.dataTransfer.files,k)};
+    const tn=h('input',{class:'tn'+(late?' late':''),placeholder:late?'⏰ เกิน 08:30 — ระบุเหตุผล':'หมายเหตุเวลา (ถ้ามี)'});
+    tn.value=r.timeNote||'';
+    let tt;tn.oninput=()=>{clearTimeout(tt);tt=setTimeout(async()=>{const x=days[k]||{date:k};x.timeNote=tn.value;await save(x)},500)};
     // map
     const mp=h('div',{});
     if(r.lat!=null){
@@ -330,7 +338,7 @@ function render(){
     ta.value=r.note||'';
     let tm;ta.oninput=()=>{ta.classList.toggle('on',!!ta.value.trim());clearTimeout(tm);
       tm=setTimeout(async()=>{const x=days[k]||{date:k};x.note=ta.value;await save(x);renderSummary()},500)};
-    [ph,mp,wx,ta].forEach((c,i)=>rows[i].append(h('td',{class:'d'+(we?' we':'')},h('div',{},c))));
+    [h('div',{},ph,tn),mp,wx,ta].forEach((c,i)=>rows[i].append(h('td',{class:'d'+(we?' we':'')},h('div',{},c))));
   }
   t.append(h('thead',{},r1,r2),h('tbody',{},rows));
   wxJobs.forEach(async([k,lat,lng,el])=>wxCell(el,await getWeather(k,lat,lng),k));
@@ -457,7 +465,7 @@ async function exportPdf(){
     const wt=w?`${(WC[w.code]||['','ไม่ทราบ'])[0]} ${(WC[w.code]||['','ไม่ทราบ'])[1]} · ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C · ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`:'ไม่มีข้อมูล';
     body.append(h('tr',{},
       h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()]),
-      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},r.photo?h('img',{src:r.photo,style:'display:block;margin:0 auto 4px;max-height:150px;max-width:230px'}):'-',tm?`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.`:''),
+      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},r.photo?h('img',{src:r.photo,style:'display:block;max-height:150px;max-width:230px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
       h('td',{},r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
       h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
       h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||'')));
