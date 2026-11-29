@@ -127,6 +127,10 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #mdl{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
 #mdl form{background:var(--card);padding:16px;border-radius:12px;width:min(360px,100%);display:flex;flex-direction:column;gap:10px}
 #mdl input,#mdl textarea{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);width:100%;height:auto}
+#legrow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:0 16px 8px}
+#legrow #legend{margin:0}
+#legrow button{flex:none;padding:4px 10px;font-size:13px}
+@media (max-width:600px){#legrow{margin:0 12px 6px}}
 :root[data-skin=classic]{--bg:#f4f5f7;--card:#fff;--ink:#1f2937;--mute:#6b7280;--line:#c9ced6;--red:#c62828;--wk:#f6e3e8;--today:#fff4c2;--m1:#dff0d0;--m2:#cdeafc;--acc:#0b6cc0;--crit:#fdecec;--critln:#e5a1a1;color-scheme:light}
 </style>
 <style id="pro">
@@ -179,12 +183,15 @@ input.tn,textarea,select.st{border-radius:6px}
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
   </div>
 </header>
+<div id="legrow">
 <details id="legend"><summary>ความหมายสีสถานะเริ่มงาน</summary>
 <div>🟢 <b>ปกติ</b> — เริ่มงานตามเวลา ไม่มีปัญหา</div>
 <div>🟡 <b>แจ้งเตือน</b> — เริ่มช้า (เกิน 08:30) / มีข้อสังเกต → ต้องใส่หมายเหตุ</div>
 <div>🔴 <b>หยุด</b> — เริ่มงานไม่ได้ / หยุดงาน เช่น ฝน อันตราย ถูกสั่งหยุด → ต้องใส่หมายเหตุ</div>
 <div>🔵 <b>พิเศษ</b> — งานพิเศษ / เปลี่ยนแผน เช่น OT ตรวจพิเศษ → ต้องใส่หมายเหตุ</div>
 </details>
+<button id="latest">ไปวันล่าสุดที่มีรูป</button>
+</div>
 <div class="wrap"><table id="tbl"></table></div>
 <div id="sum"></div>
 <datalist id="facl"></datalist>
@@ -535,6 +542,18 @@ document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Dat
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
 document.getElementById('bulk').onchange=async e=>{await handleFiles(e.target.files,null);e.target.value=''};
 document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
+function goLatest(){
+  const ds=Object.values(days).filter(r=>r.photo).map(r=>r.date).sort();
+  if(!ds.length){toast('ยังไม่มีรูปในระบบ');return}
+  const k=ds[ds.length-1],[y,m]=k.split('-').map(Number);
+  view=new Date(y,m-1,1);render();
+  requestAnimationFrame(()=>{
+    const th=document.querySelector(`th[data-d="${k}"]`),w=document.querySelector('.wrap'),lb=document.querySelector('th.lbl');
+    if(th)w.scrollTo({left:Math.max(0,th.offsetLeft-(lb?lb.offsetWidth:0)),behavior:'smooth'});
+  });
+  toast(`วันล่าสุดที่มีรูป: ${+k.slice(8)} ${TH_S[m-1]} ${y}`);
+}
+document.getElementById('latest').onclick=goLatest;
 function applySkin(){
   let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
   document.getElementById('pro').disabled=(v==='classic');
