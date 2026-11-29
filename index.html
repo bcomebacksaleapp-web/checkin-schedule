@@ -371,7 +371,8 @@ function render(){
       fi.oninput=()=>{clearTimeout(ft);ft=setTimeout(async()=>{const x=days[k];x.factory=fi.value.trim();x.factoryAuto=false;await save(x);await upsertFac(x.lat,x.lng,x.factory);refreshFacList();
         let ch=false;for(const o of Object.values(days)){if(o.date!==k&&autoFac(o)){await save(o);ch=true}}
         if(ch){toast('ใส่ชื่อโรงงานให้วันที่ใกล้เคียงอัตโนมัติแล้ว');laterRender()}},500)};
-      mp.append(fi,r.factoryAuto&&r.factory?h('div',{class:'small'},'✨ ดึงอัตโนมัติจากโรงงานที่อยู่ใกล้ (แก้ได้)'):null);
+      mp.append(fi);
+      if(r.factoryAuto&&r.factory)mp.append(h('div',{class:'small'},'✨ ดึงอัตโนมัติจากโรงงานที่อยู่ใกล้ (แก้ได้)'));
     }else mp.append(h('div',{class:'map',style:'display:flex;align-items:center;justify-content:center'},h('button',{onclick:()=>editCoord(k)},'＋ ใส่พิกัด')));
     // weather
     const wx=h('div',{class:'wx'});
@@ -392,7 +393,7 @@ function renderSummary(){
   const y=view.getFullYear(),m=view.getMonth(),p=`${y}-${pad(m+1)}-`;
   const items=Object.values(days).filter(r=>r.date.startsWith(p)&&r.note&&r.note.trim()).sort((a,b)=>a.date<b.date?-1:1);
   const s=document.getElementById('sum');s.textContent='';
-  s.append(h('h2',{},`🚩 สรุปจุด Critical เดือน ${TH_M[m]} ${y}`));
+  s.append(h('h2',{},`🚩 สรุปจุด Critical เดือน ${TH_M[m]} ${y}`),h('button',{class:'pri',style:'width:100%;min-height:48px;font-size:16px;margin-bottom:8px',onclick:exportPdf},`📄 ส่งออก PDF เดือน ${TH_M[m]} ${y}`));
   s.append(items.length?h('ul',{},items.map(r=>h('li',{},h('b',{},`${+r.date.slice(8)} ${TH_S[m]}: `),r.note))):h('div',{class:'small'},'ยังไม่มีบันทึก'));
 }
 
