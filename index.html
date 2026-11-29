@@ -127,6 +127,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #mdl{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
 #mdl form{background:var(--card);padding:16px;border-radius:12px;width:min(360px,100%);display:flex;flex-direction:column;gap:10px}
 #mdl input,#mdl textarea{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);width:100%;height:auto}
+:root[data-skin=classic]{--bg:#f4f5f7;--card:#fff;--ink:#1f2937;--mute:#6b7280;--line:#c9ced6;--red:#c62828;--wk:#f6e3e8;--today:#fff4c2;--m1:#dff0d0;--m2:#cdeafc;--acc:#0b6cc0;--crit:#fdecec;--critln:#e5a1a1;color-scheme:light}
 </style>
 <style id="pro">
 :root{--bg:#eef2f6;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#dde3ea;--acc:#1e40af;--wk:#f3f6fa;--today:#fff7d6;--crit:#fef2f2;--critln:#fca5a5;--red:#b91c1c}
@@ -537,7 +538,8 @@ document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
 function applySkin(){
   let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
   document.getElementById('pro').disabled=(v==='classic');
-  document.getElementById('skinb').textContent=v==='classic'?'ธีม: เดิม':'ธีม: มืออาชีพ';
+  document.documentElement.dataset.skin=v;
+  document.getElementById('skinb').textContent=v==='classic'?'ธีม: ขาว (เดิม)':'ธีม: มืออาชีพ';
   const t=document.querySelector('meta[name=theme-color]');if(t)t.content=v==='classic'?'#0b6cc0':'#0f172a';
 }
 document.getElementById('skinb').onclick=()=>{
