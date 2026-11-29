@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6cc0">
 <link rel="icon" href="icon-192.png">
@@ -64,6 +64,21 @@ textarea.on{background:var(--crit);border-color:var(--critln)}
 #lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
 #lb img{max-width:96vw;max-height:92vh}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:60;max-width:90vw}
+.rt{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px}
+.rt input{width:22px;height:22px;accent-color:#2563eb}
+.rt.on{background:#2563eb22;border-color:#2563eb}
+@media (max-width:600px){
+ body{font-size:15px;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;gap:6px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;position:static}
+ h1{display:none}
+ .wrap{padding:0 0 env(safe-area-inset-bottom);max-height:calc(100dvh - 64px - env(safe-area-inset-top));scroll-snap-type:x proximity;scroll-padding-left:64px}
+ th.lbl,td.lbl{min-width:64px;max-width:64px;padding:6px 4px;font-size:12px;overflow-wrap:anywhere}
+ th.d,td.d{min-width:calc(100vw - 84px);width:calc(100vw - 84px);scroll-snap-align:start}
+ .photo{height:250px}.map{height:230px}
+ textarea{font-size:16px;height:170px}
+ button,.btn{min-height:40px}
+ #sum{padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -153,9 +168,19 @@ async function getWeather(date,lat,lng){
   }
   return null;
 }
-function wxCell(el,w){
+function rainTick(k,w){
+  const r=days[k]||{date:k};
+  const auto=!!(w&&w.rain>=1);
+  const on=r.rainTick!==undefined?r.rainTick:auto;
+  const cb=h('input',{type:'checkbox'});cb.checked=on;
+  const lab=h('label',{class:'rt'+(on?' on':'')},cb,on?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?');
+  cb.onchange=async()=>{const x=days[k]||{date:k};x.rainTick=cb.checked;await save(x);
+    lab.className='rt'+(cb.checked?' on':'');lab.lastChild.textContent=cb.checked?'🌧 ฝนตก (ติ๊กแล้ว)':'☐ ฝนตกหน้างาน?'};
+  return lab;
+}
+function wxCell(el,w,k){
   el.textContent='';
-  if(!w){el.append(h('div',{class:'small'},'ไม่มีข้อมูลสภาพอากาศ'));return}
+  if(!w){el.append(h('div',{class:'small'},'ไม่มีข้อมูลสภาพอากาศ'),rainTick(k,w));return}
   const [ic,tx]=WC[w.code]||['🌡️','ไม่ทราบ'];
   const hints=[];
   if(w.rain>=10)hints.push('ฝนหนัก ระวังงานภายนอก/งานเท');
@@ -167,8 +192,9 @@ function wxCell(el,w){
     h('div',{},`🌡 ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`),
     h('div',{},`🌧 ฝน ${w.rain??0} มม.`),
     h('div',{},`💨 ลมสูงสุด ${Math.round(w.wind)} กม./ชม.`),
-    hints.length?h('div',{class:'hint'},'⚠ '+hints.join(' · ')):null,
-    h('div',{class:'tag'},w.cached?`จาก cache (ห่าง ${w.dist.toFixed(1)} กม.)`:'ดึงใหม่ (Open-Meteo)'));
+    ...(hints.length?[h('div',{class:'hint'},'⚠ '+hints.join(' · '))]:[]),
+    h('div',{class:'tag'},w.cached?`จาก cache (ห่าง ${w.dist.toFixed(1)} กม.)`:'ดึงใหม่ (Open-Meteo)'),
+    rainTick(k,w));
 }
 
 /* ---------- upload ---------- */
@@ -264,7 +290,7 @@ function render(){
     // weather
     const wx=h('div',{class:'wx'});
     if(r.lat!=null){wx.append(h('div',{class:'small'},'กำลังดึงสภาพอากาศ…'));wxJobs.push([k,r.lat,r.lng,wx])}
-    else wx.append(h('div',{class:'small'},'ต้องมีพิกัดก่อน'));
+    else wx.append(h('div',{class:'small'},'ต้องมีพิกัดก่อน'),rainTick(k,null));
     // note
     const ta=h('textarea',{placeholder:'เช่น โดนคอมเพลนเรื่องอะไร จากใคร / ต้องป้องกันอย่างไร',class:r.note?'on':''});
     ta.value=r.note||'';
@@ -273,7 +299,7 @@ function render(){
     [ph,mp,wx,ta].forEach((c,i)=>rows[i].append(h('td',{class:'d'+(we?' we':'')},h('div',{},c))));
   }
   t.append(h('thead',{},r1,r2),h('tbody',{},rows));
-  wxJobs.forEach(async([k,lat,lng,el])=>wxCell(el,await getWeather(k,lat,lng)));
+  wxJobs.forEach(async([k,lat,lng,el])=>wxCell(el,await getWeather(k,lat,lng),k));
   renderSummary();
 }
 function renderSummary(){
