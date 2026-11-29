@@ -80,6 +80,21 @@ textarea.on{background:var(--crit);border-color:var(--critln)}
  button,.btn{min-height:40px}
  #sum{padding:0 12px calc(24px + env(safe-area-inset-bottom))}
 }
+#pdf{display:none}
+@media print{
+ @page{size:A4 landscape;margin:10mm}
+ body>*:not(#pdf){display:none!important}
+ body{background:#fff!important}
+ #pdf{display:block;color:#000;background:#fff;font-size:11px}
+ #pdf h1{font-size:18px;margin:0 0 4px}
+ #pdf .sm{margin-bottom:8px}
+ .pt{width:100%;border-collapse:collapse}
+ .pt th,.pt td{border:1px solid #888;padding:4px;vertical-align:top;text-align:left}
+ .pt th{background:#e5e7eb}
+ .pt tr{page-break-inside:avoid}
+ .pt img{max-height:150px;max-width:230px;display:block}
+ .pt .crit{background:#fdecec}
+}
 </style>
 </head>
 <body>
@@ -90,11 +105,13 @@ textarea.on{background:var(--crit);border-color:var(--critln)}
   <span id="mchips"></span>
   <button id="today">วันนี้</button>
   <label class="btn pri">⬆ อัพรูป (จัดลงวันตามรูปอัตโนมัติ)<input id="bulk" type="file" accept="image/*" multiple hidden></label>
+  <button id="pdfb">📄 PDF เดือนนี้</button>
   <button id="exp">สำรองข้อมูล</button>
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
 </header>
 <div class="wrap"><table id="tbl"></table></div>
 <div id="sum"></div>
+<div id="pdf"></div>
 <div id="lb"></div>
 <div id="toast"></div>
 <input id="one" type="file" accept="image/*" hidden>
@@ -319,6 +336,37 @@ document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Dat
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
 document.getElementById('bulk').onchange=async e=>{await handleFiles(e.target.files,null);e.target.value=''};
 document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
+document.getElementById('pdfb').onclick=exportPdf;
+async function exportPdf(){
+  const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
+  toast('กำลังเตรียม PDF…');
+  const box=document.getElementById('pdf');box.textContent='';
+  const head=h('tr',{},...['วันที่','รูป Check-in','สถานที่ / พิกัด','สภาพอากาศ','จุด Critical / คอมเพลน'].map(t=>h('th',{},t)));
+  const body=h('tbody',{});let cnt=0,rainDays=0,crit=0;
+  for(let d=1;d<=n;d++){
+    const k=key(y,m,d),r=days[k];
+    if(!r||!(r.photo||r.note||r.lat!=null||r.rainTick))continue;
+    cnt++;
+    const w=r.lat!=null?await getWeather(k,r.lat,r.lng):null;
+    const rained=r.rainTick!==undefined?r.rainTick:!!(w&&w.rain>=1);
+    if(rained)rainDays++;if(r.note&&r.note.trim())crit++;
+    const tm=r.takenAt?new Date(r.takenAt):null;
+    const wt=w?`${(WC[w.code]||['','ไม่ทราบ'])[0]} ${(WC[w.code]||['','ไม่ทราบ'])[1]} · ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C · ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`:'ไม่มีข้อมูล';
+    body.append(h('tr',{},
+      h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()]),
+      h('td',{},r.photo?h('img',{src:r.photo}):'-',tm?`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.`:''),
+      h('td',{},r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
+      h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
+      h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||'')));
+  }
+  box.append(h('h1',{},`สรุป Check-in ${TH_M[m]} ${y}`),
+    h('div',{class:'sm'},`บันทึก ${cnt} วัน · ฝนตก ${rainDays} วัน · มีจุด Critical ${crit} วัน`),
+    h('table',{class:'pt'},h('thead',{},head),body));
+  if(!cnt){toast('เดือนนี้ยังไม่มีข้อมูลให้ส่งออก');return}
+  const old=document.title;document.title=`Check-in-${y}-${pad(m+1)}`;
+  window.onafterprint=()=>{document.title=old;box.textContent=''};
+  setTimeout(()=>window.print(),400);
+}
 document.getElementById('exp').onclick=()=>{
   const b=new Blob([JSON.stringify({days:Object.values(days),cache})],{type:'application/json'});
   const a=h('a',{href:URL.createObjectURL(b),download:`checkin-backup-${todayKey()}.json`});a.click();
