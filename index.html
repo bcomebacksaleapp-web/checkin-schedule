@@ -128,6 +128,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
   <div id="acts">
   <label class="btn pri">⬆ อัพรูป (จัดลงวันตามรูปอัตโนมัติ)<input id="bulk" type="file" accept="image/*" multiple hidden></label>
   <button id="pdfb">📄 PDF เดือนนี้</button>
+  <button id="facb">🏭 โรงงาน</button>
   <button id="syncb">☁ ตั้งค่าซิงก์</button>
   <button id="exp">สำรองข้อมูล</button>
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
@@ -141,6 +142,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 </details>
 <div class="wrap"><table id="tbl"></table></div>
 <div id="sum"></div>
+<datalist id="facl"></datalist>
 <div id="pdf"></div>
 <div id="lb"></div>
 <div id="toast"></div>
@@ -154,6 +156,7 @@ const LATE_MIN=8*60+30; // เกินเวลานี้ถือว่า�
 const STAT={g:['🟢','ปกติ','เริ่มงานตามเวลา ไม่มีปัญหา'],y:['🟡','แจ้งเตือน','เริ่มช้า / มีข้อสังเกต (ต้องมีหมายเหตุ)'],r:['🔴','หยุด','เริ่มงานไม่ได้ / หยุดงาน เช่น ฝน อันตราย ถูกสั่งหยุด'],b:['🔵','พิเศษ','งานพิเศษ / เปลี่ยนแผน เช่น OT ตรวจพิเศษ']};
 function isLate(r){if(!r.takenAt)return false;const t=new Date(r.takenAt);return t.getHours()*60+t.getMinutes()>LATE_MIN}
 function effStatus(r){if(r.status!==undefined)return r.status;return r.photo?(isLate(r)?'y':'g'):''}
+const FAC_R=0.3; // รัศมีดึงชื่อโรงงานอัตโนมัติ (กม.)
 const PLACE_R=1, WX_R=5; // รัศมี cache (กม.)
 
 /* ---------- IndexedDB ---------- */
@@ -184,6 +187,16 @@ function nearCache(type,lat,lng,R,date){
   return best?{...best,dist:bd}:null}
 async function putCache(c){cache=cache.filter(x=>x.key!==c.key);cache.push(c);await tx('cache','readwrite',s=>s.put(c))}
 
+function findFac(lat,lng){const c=nearCache('fac',lat,lng,FAC_R);return c?c.data:null}
+function autoFac(r){if(r.factory===undefined&&r.lat!=null){const n=findFac(r.lat,r.lng);if(n){r.factory=n;return true}}return false}
+async function upsertFac(lat,lng,name){
+  if(!name)return;
+  const c=nearCache('fac',lat,lng,FAC_R);
+  if(c){if(c.data!==name)await putCache({key:c.key,type:'fac',lat:c.lat,lng:c.lng,data:name})}
+  else await putCache({key:'f:'+Date.now()+Math.random().toString(36).slice(2,5),type:'fac',lat,lng,data:name});
+}
+async function seedFacs(){for(const r of Object.values(days))if(r.factory&&r.lat!=null&&!nearCache('fac',r.lat,r.lng,FAC_R))await upsertFac(r.lat,r.lng,r.factory)}
+function refreshFacList(){const dl=document.getElementById('facl');if(!dl)return;dl.textContent='';[...new Set(cache.filter(x=>x.type==='fac').map(x=>x.data))].forEach(n=>dl.append(h('option',{value:n})))}
 let nomQ=Promise.resolve();
 function resolvePlace(lat,lng){
   const hit=nearCache('place',lat,lng,PLACE_R);if(hit)return Promise.resolve(hit.data);
@@ -268,6 +281,7 @@ async function handleFile(file,dateKey){
   const old=days[date]||{date};
   const lat=typeof ex.latitude==='number'?ex.latitude:null, lng=typeof ex.longitude==='number'?ex.longitude:null;
   const rec={...old,date,photo:await shrink(file),takenAt:taken.getTime(),timeSrc:dt?'exif':'file',lat,lng,place:null};
+  delete rec.factory;autoFac(rec);
   await save(rec);
   if(dateKey&&tk!==dateKey&&dt)toast(`รูปนี้ถ่ายวันที่ ${tk} แต่บันทึกลงช่อง ${dateKey} ตามที่เลือก`);
   if(lat==null)toast('ไม่พบพิกัดใน EXIF — กด "ใส่พิกัด" เพื่อวางพิกัด/ลิงก์ Google Maps');
@@ -289,7 +303,7 @@ async function editCoord(date){
   const r=days[date]||{date};
   const s=prompt('ใส่พิกัด "lat,lng" หรือวางลิงก์ Google Maps',r.lat!=null?`${r.lat},${r.lng}`:'');
   if(s==null)return;const c=parseCoord(s);if(!c){toast('อ่านพิกัดไม่ได้');return}
-  r.lat=c[0];r.lng=c[1];r.place=null;await save(r);render();
+  r.lat=c[0];r.lng=c[1];r.place=null;delete r.factory;autoFac(r);await save(r);render();
   resolvePlace(c[0],c[1]).then(async p=>{if(p){r.place=p;await save(r);render()}});
 }
 
@@ -300,6 +314,7 @@ function pickFor(date){target=date;one.click()}
 
 function render(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate(),tk=todayKey();
+  refreshFacList();
   document.getElementById('mon').textContent=`${TH_M[m]} ${y}`;
   const yrs=document.getElementById('yrs');yrs.textContent='';
   [2026,2027].forEach(Y=>yrs.append(h('button',{class:Y===y?'pri':'',onclick:()=>{view=new Date(Y,Y===y?m:0,1);render()}},`ปี ${Y}`),' '));
@@ -312,6 +327,7 @@ function render(){
   const wxJobs=[];
   for(let d=1;d<=n;d++){
     const k=key(y,m,d),dow=new Date(y,m,d).getDay(),we=dow===0||dow===6,r=days[k]||{};
+    if(r.date&&autoFac(r))save(r);
     const es=effStatus(r);
     const sel=h('select',{class:'st',title:'สถานะเริ่มงาน',onchange:async()=>{const x=days[k]||{date:k};x.status=sel.value;await save(x);render()}},
       ...[['','— สถานะ —'],['g','🟢 ปกติ'],['y','🟡 แจ้งเตือน'],['r','🔴 หยุด'],['b','🔵 พิเศษ']].map(([v,t])=>h('option',{value:v},t)));
@@ -325,7 +341,7 @@ function render(){
       const tm=r.takenAt?new Date(r.takenAt):null;
       const cap=tm?`${tm.getDate()} ${TH_S[tm.getMonth()]} ${tm.getFullYear()} · ${pad(tm.getHours())}:${pad(tm.getMinutes())}${r.timeSrc==='file'?' (จากไฟล์)':''}${late?' ⏰ เกิน 08:30':''}`:'';
       ph.append(h('img',{src:r.photo,alt:k}),
-        h('div',{class:'cap'},cap,h('br'),r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
+        h('div',{class:'cap'},cap,h('br'),r.factory?h('b',{},'🏭 '+r.factory):null,r.factory?h('br'):null,r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
         h('div',{class:'tools'},
           h('button',{title:'เปลี่ยนรูป',onclick:e=>{e.stopPropagation();pickFor(k)}},'เปลี่ยน'),
           h('button',{title:'ลบรูป',onclick:async e=>{e.stopPropagation();if(!confirm('ลบรูปวันที่ '+k+'?'))return;
@@ -350,6 +366,10 @@ function render(){
         h('div',{class:'small'},`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)} · `,
           h('a',{href:`https://www.google.com/maps?q=${r.lat},${r.lng}`,target:'_blank'},'เปิดแผนที่'),' · ',
           h('button',{onclick:()=>editCoord(k)},'แก้พิกัด')));
+      const fi=h('input',{class:'tn',list:'facl',placeholder:'🏭 ชื่อโรงงาน (ดึงอัตโนมัติถ้าใกล้ที่เคยใส่)'});
+      fi.value=r.factory||'';let ft;
+      fi.oninput=()=>{clearTimeout(ft);ft=setTimeout(async()=>{const x=days[k];x.factory=fi.value.trim();await save(x);await upsertFac(x.lat,x.lng,x.factory);refreshFacList()},500)};
+      mp.append(fi);
     }else mp.append(h('div',{class:'map',style:'display:flex;align-items:center;justify-content:center'},h('button',{onclick:()=>editCoord(k)},'＋ ใส่พิกัด')));
     // weather
     const wx=h('div',{class:'wx'});
@@ -429,7 +449,7 @@ function startSync(user){
       for(const l of Object.values(days))if(!remote[l.date])pushRemote(l);
       toast('ซิงก์กับ cloud แล้ว');
     }
-    if(changed)laterRender();
+    if(changed)seedFacs().then(laterRender);
   },e=>toast('ซิงก์ผิดพลาด: '+(e.code||e.message)));
 }
 async function syncInit(interactive){
@@ -469,6 +489,28 @@ document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Dat
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
 document.getElementById('bulk').onchange=async e=>{await handleFiles(e.target.files,null);e.target.value=''};
 document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
+document.getElementById('facb').onclick=openFacs;
+function openFacs(){
+  const m=h('div',{id:'mdl'});
+  const box=h('div',{style:'background:var(--card);padding:14px;border-radius:12px;width:min(460px,100%);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:8px'});
+  const draw=()=>{
+    box.textContent='';
+    box.append(h('b',{},'🏭 ชื่อโรงงาน & พิกัด'),h('div',{class:'small'},`รูปที่ถ่ายในรัศมี ${FAC_R*1000} ม. จากพิกัดนี้ จะใส่ชื่อให้อัตโนมัติ`));
+    for(const c of cache.filter(x=>x.type==='fac')){
+      const n=h('input',{placeholder:'ชื่อโรงงาน'});n.value=c.data;
+      const g=h('input',{placeholder:'lat,lng'});g.value=`${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
+      n.onchange=async()=>{await putCache({...c,data:n.value.trim()||c.data});refreshFacList();draw()};
+      g.onchange=async()=>{const q=parseCoord(g.value);if(!q){toast('อ่านพิกัดไม่ได้');return}await putCache({...c,lat:q[0],lng:q[1]});draw()};
+      const del=h('button',{onclick:async()=>{if(!confirm('ลบ '+c.data+'?'))return;await tx('cache','readwrite',st=>st.delete(c.key));cache=cache.filter(x=>x.key!==c.key);refreshFacList();draw()}},'ลบ');
+      box.append(h('div',{style:'border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px'},n,g,del));
+    }
+    const nn=h('input',{placeholder:'ชื่อโรงงานใหม่'}),ng=h('input',{placeholder:'พิกัด lat,lng หรือลิงก์ Google Maps'});
+    box.append(h('b',{},'＋ เพิ่มโรงงาน'),nn,ng,
+      h('button',{class:'pri',onclick:async()=>{const q=parseCoord(ng.value);if(!nn.value.trim()||!q){toast('ใส่ชื่อและพิกัดให้ครบ');return}await upsertFac(q[0],q[1],nn.value.trim());refreshFacList();draw()}},'เพิ่ม'),
+      h('button',{onclick:()=>{m.remove();render()}},'ปิด'));
+  };
+  draw();m.append(box);document.body.append(m);
+}
 document.getElementById('pdfb').onclick=exportPdf;
 async function exportPdf(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
@@ -490,7 +532,7 @@ async function exportPdf(){
       h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()],
         st?h('div',{style:'margin-top:5px;font-size:10px;font-weight:bold'},h('span',{style:`display:inline-block;width:11px;height:11px;border-radius:50%;background:${{g:'#22c55e',y:'#eab308',r:'#ef4444',b:'#3b82f6'}[st]};margin-right:3px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact`}),STAT[st][1]):null),
       h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},r.photo?h('img',{src:r.photo,style:'display:block;max-height:150px;max-width:230px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
-      h('td',{},r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
+      h('td',{},r.factory?h('b',{},'🏭 '+r.factory):null,r.factory?h('br'):null,r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
       h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
       h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||''))))));
   }
@@ -520,6 +562,7 @@ if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWo
 (async()=>{
   const a=await tx('days','readonly',s=>s.getAll());a.forEach(r=>days[r.date]=r);
   cache=await tx('cache','readonly',s=>s.getAll())||[];
+  await seedFacs();
   render();
   if(localStorage.getItem('fbcfg'))syncInit(false);
 })();
