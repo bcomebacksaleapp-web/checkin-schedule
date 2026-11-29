@@ -60,6 +60,9 @@ td.d>div{padding:6px}
 .tag{font-size:11px;color:var(--mute)}
 input.tn{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:6px 8px}
 input.tn.late{border-color:#f59e0b;background:#f59e0b22}
+select.st{font:inherit;font-size:13px;margin-top:4px;max-width:94%;padding:3px 4px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+th.s-g{box-shadow:inset 0 -5px 0 #22c55e}th.s-y{box-shadow:inset 0 -5px 0 #eab308}th.s-r{box-shadow:inset 0 -5px 0 #ef4444}th.s-b{box-shadow:inset 0 -5px 0 #3b82f6}
+#legend{margin:0 16px 8px;font-size:13px}#legend summary{cursor:pointer;color:var(--acc)}#legend div{margin:2px 0}
 textarea{width:100%;height:150px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;padding:6px}
 textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #sum li{color:var(--red)}
@@ -86,6 +89,8 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
  th.d,td.d{min-width:calc(100vw - 84px);width:calc(100vw - 84px);scroll-snap-align:start}
  .photo{height:250px}.map{height:230px}
  textarea{font-size:16px;height:170px}
+ select.st{font-size:16px}
+ #legend{margin:0 12px 6px}
  button,.btn{min-height:40px}
  #sum{padding:0 12px calc(150px + env(safe-area-inset-bottom))}
 }
@@ -125,6 +130,12 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
   </div>
 </header>
+<details id="legend"><summary>🎨 ความหมายสีสถานะเริ่มงาน</summary>
+<div>🟢 <b>ปกติ</b> — เริ่มงานตามเวลา ไม่มีปัญหา</div>
+<div>🟡 <b>แจ้งเตือน</b> — เริ่มช้า (เกิน 08:30) / มีข้อสังเกต → ต้องใส่หมายเหตุ</div>
+<div>🔴 <b>หยุด</b> — เริ่มงานไม่ได้ / หยุดงาน เช่น ฝน อันตราย ถูกสั่งหยุด → ต้องใส่หมายเหตุ</div>
+<div>🔵 <b>พิเศษ</b> — งานพิเศษ / เปลี่ยนแผน เช่น OT ตรวจพิเศษ → ต้องใส่หมายเหตุ</div>
+</details>
 <div class="wrap"><table id="tbl"></table></div>
 <div id="sum"></div>
 <div id="pdf"></div>
@@ -137,6 +148,9 @@ const TH_M=['มกราคม','กุมภาพันธ์','มีนา�
 const TH_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const TH_D=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const LATE_MIN=8*60+30; // เกินเวลานี้ถือว่าเข้างานช้า
+const STAT={g:['🟢','ปกติ','เริ่มงานตามเวลา ไม่มีปัญหา'],y:['🟡','แจ้งเตือน','เริ่มช้า / มีข้อสังเกต (ต้องมีหมายเหตุ)'],r:['🔴','หยุด','เริ่มงานไม่ได้ / หยุดงาน เช่น ฝน อันตราย ถูกสั่งหยุด'],b:['🔵','พิเศษ','งานพิเศษ / เปลี่ยนแผน เช่น OT ตรวจพิเศษ']};
+function isLate(r){if(!r.takenAt)return false;const t=new Date(r.takenAt);return t.getHours()*60+t.getMinutes()>LATE_MIN}
+function effStatus(r){if(r.status!==undefined)return r.status;return r.photo?(isLate(r)?'y':'g'):''}
 const PLACE_R=1, WX_R=5; // รัศมี cache (กม.)
 
 /* ---------- IndexedDB ---------- */
@@ -295,7 +309,11 @@ function render(){
   const wxJobs=[];
   for(let d=1;d<=n;d++){
     const k=key(y,m,d),dow=new Date(y,m,d).getDay(),we=dow===0||dow===6,r=days[k]||{};
-    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'🌧':'')));
+    const es=effStatus(r);
+    const sel=h('select',{class:'st',title:'สถานะเริ่มงาน',onchange:async()=>{const x=days[k]||{date:k};x.status=sel.value;await save(x);render()}},
+      ...[['','— สถานะ —'],['g','🟢 ปกติ'],['y','🟡 แจ้งเตือน'],['r','🔴 หยุด'],['b','🔵 พิเศษ']].map(([v,t])=>h('option',{value:v},t)));
+    sel.value=es;
+    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'🌧':''),sel));
     // photo
     const t0=r.takenAt?new Date(r.takenAt):null;
     const late=!!(t0&&t0.getHours()*60+t0.getMinutes()>LATE_MIN);
@@ -317,7 +335,8 @@ function render(){
     ph.ondragover=e=>{e.preventDefault();ph.classList.add('drag')};
     ph.ondragleave=()=>ph.classList.remove('drag');
     ph.ondrop=e=>{e.preventDefault();ph.classList.remove('drag');handleFiles(e.dataTransfer.files,k)};
-    const tn=h('input',{class:'tn'+(late?' late':''),placeholder:late?'⏰ เกิน 08:30 — ระบุเหตุผล':'หมายเหตุเวลา (ถ้ามี)'});
+    const need=['y','r','b'].includes(es)&&!(r.timeNote&&r.timeNote.trim());
+    const tn=h('input',{class:'tn'+(need?' late':''),placeholder:es&&es!=='g'?`${STAT[es][0]} ${STAT[es][1]} — ระบุเหตุผล`:'หมายเหตุเวลา (ถ้ามี)'});
     tn.value=r.timeNote||'';
     let tt;tn.oninput=()=>{clearTimeout(tt);tt=setTimeout(async()=>{const x=days[k]||{date:k};x.timeNote=tn.value;await save(x)},500)};
     // map
@@ -453,7 +472,7 @@ async function exportPdf(){
   toast('กำลังเตรียม PDF…');
   const box=document.getElementById('pdf');box.textContent='';
   const head=h('tr',{},...['วันที่','รูป Check-in','สถานที่ / พิกัด','สภาพอากาศ','จุด Critical / คอมเพลน'].map(t=>h('th',{},t)));
-  const body=h('tbody',{});let cnt=0,rainDays=0,crit=0;
+  const stCnt={};const body=h('tbody',{});let cnt=0,rainDays=0,crit=0;
   for(let d=1;d<=n;d++){
     const k=key(y,m,d),r=days[k];
     if(!r||!(r.photo||r.note||r.lat!=null||r.rainTick))continue;
@@ -462,16 +481,18 @@ async function exportPdf(){
     const rained=r.rainTick!==undefined?r.rainTick:!!(w&&w.rain>=1);
     if(rained)rainDays++;if(r.note&&r.note.trim())crit++;
     const tm=r.takenAt?new Date(r.takenAt):null;
+    const st=effStatus(r);if(st)stCnt[st]=(stCnt[st]||0)+1;
     const wt=w?`${(WC[w.code]||['','ไม่ทราบ'])[0]} ${(WC[w.code]||['','ไม่ทราบ'])[1]} · ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C · ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`:'ไม่มีข้อมูล';
     body.append(h('tr',{},
       h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()]),
-      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},r.photo?h('img',{src:r.photo,style:'display:block;max-height:150px;max-width:230px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
+      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},st?h('div',{style:'font-weight:bold;margin-bottom:3px'},`${STAT[st][0]} ${STAT[st][1]}`):null,r.photo?h('img',{src:r.photo,style:'display:block;max-height:150px;max-width:230px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
       h('td',{},r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
       h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
       h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||'')));
   }
   box.append(h('h1',{},`สรุป Check-in ${TH_M[m]} ${y}`),
     h('div',{class:'sm'},`บันทึก ${cnt} วัน · ฝนตก ${rainDays} วัน · มีจุด Critical ${crit} วัน`),
+    h('div',{class:'sm'},Object.entries(STAT).map(([c,v])=>`${v[0]} ${v[1]} ${stCnt[c]||0} วัน = ${v[2]}`).join('  |  ')),
     h('table',{class:'pt'},h('thead',{},head),body));
   if(!cnt){toast('เดือนนี้ยังไม่มีข้อมูลให้ส่งออก');return}
   const old=document.title;document.title=`Check-in-${y}-${pad(m+1)}`;
