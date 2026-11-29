@@ -95,6 +95,9 @@ textarea.on{background:var(--crit);border-color:var(--critln)}
  .pt img{max-height:150px;max-width:230px;display:block}
  .pt .crit{background:#fdecec}
 }
+#mdl{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
+#mdl form{background:var(--card);padding:16px;border-radius:12px;width:min(360px,100%);display:flex;flex-direction:column;gap:10px}
+#mdl input,#mdl textarea{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -106,6 +109,7 @@ textarea.on{background:var(--crit);border-color:var(--critln)}
   <button id="today">วันนี้</button>
   <label class="btn pri">⬆ อัพรูป (จัดลงวันตามรูปอัตโนมัติ)<input id="bulk" type="file" accept="image/*" multiple hidden></label>
   <button id="pdfb">📄 PDF เดือนนี้</button>
+  <button id="syncb">☁ ตั้งค่าซิงก์</button>
   <button id="exp">สำรองข้อมูล</button>
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
 </header>
@@ -128,6 +132,7 @@ const dbp=new Promise((res,rej)=>{const r=indexedDB.open('checkin-sched',1);
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 const tx=(st,mode,fn)=>dbp.then(db=>new Promise((res,rej)=>{const t=db.transaction(st,mode);const rq=fn(t.objectStore(st));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error);}));
 
+let pushRemote=null;
 let days={};      // date -> record
 let cache=[];     // {key,type,lat,lng,date?,data}
 let view=new Date(); view.setDate(1);
@@ -137,7 +142,7 @@ const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 const todayKey=()=>{const t=new Date();return key(t.getFullYear(),t.getMonth(),t.getDate())};
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4000)}
 function h(tag,a={},...k){const e=document.createElement(tag);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
-async function save(rec){days[rec.date]=rec;await tx('days','readwrite',s=>s.put(rec))}
+async function save(rec){rec.updatedAt=Date.now();days[rec.date]=rec;await tx('days','readwrite',s=>s.put(rec));if(pushRemote)pushRemote(rec)}
 
 /* ---------- geo / cache ---------- */
 function km(a,b,c,d){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r;
@@ -331,6 +336,94 @@ function renderSummary(){
 
 /* ---------- controls ---------- */
 // เลื่อนเดือนได้เฉพาะภายในปีที่เลือก (แยกปี 2026 / 2027)
+/* ---------- Cloud sync (Firebase Auth + Firestore) ---------- */
+function ask(title,fields,okText='ตกลง'){
+  return new Promise(res=>{
+    const ins=fields.map(f=>f.area?h('textarea',{placeholder:f.ph,rows:'6'}):h('input',{type:f.type||'text',placeholder:f.ph,autocomplete:f.ac||'off'}));
+    const m=h('div',{id:'mdl'});
+    const done=v=>{m.remove();res(v)};
+    const f=h('form',{onsubmit:e=>{e.preventDefault();done(ins.map(i=>i.value.trim()))}},
+      h('b',{},title),...ins,h('div',{style:'display:flex;gap:8px'},
+        h('button',{class:'pri',type:'submit'},okText),h('button',{type:'button',onclick:()=>done(null)},'ยกเลิก')));
+    m.append(f);document.body.append(m);ins[0].focus();
+  });
+}
+const loadScript=src=>new Promise((r,j)=>{const e=document.createElement('script');e.src=src;e.onload=r;e.onerror=j;document.head.append(e)});
+function parseCfg(t){
+  t=t.slice(t.indexOf('{'),t.lastIndexOf('}')+1);
+  try{return JSON.parse(t)}catch(e){}
+  try{return JSON.parse(t.replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"'))}catch(e){return null}
+}
+let fbAuth=null,fbCol=null,unsub=null,rt=null;
+function laterRender(){clearTimeout(rt);rt=setTimeout(()=>{if(document.activeElement&&document.activeElement.tagName==='TEXTAREA')return laterRender();render()},400)}
+function setSyncLabel(t){document.getElementById('syncb').textContent=t}
+async function fbLoad(cfg){
+  if(window.firebase&&firebase.apps.length)return;
+  const v='10.12.5',b=`https://www.gstatic.com/firebasejs/${v}/firebase-`;
+  await loadScript(b+'app-compat.js');await loadScript(b+'auth-compat.js');await loadScript(b+'firestore-compat.js');
+  firebase.initializeApp(cfg);
+}
+function startSync(user){
+  setSyncLabel('☁ ซิงก์: เปิด');
+  const db=firebase.firestore();
+  fbCol=db.collection('users').doc(user.uid).collection('days');
+  pushRemote=async rec=>{
+    try{
+      const d={...rec};
+      if(JSON.stringify(d).length>950000){delete d.photo;toast('รูปใหญ่เกินไปสำหรับซิงก์ (ซิงก์เฉพาะข้อความ)')}
+      await fbCol.doc(rec.date).set(d);
+    }catch(e){toast('ซิงก์ไม่สำเร็จ: '+(e.code||e.message))}
+  };
+  if(unsub)unsub();
+  let first=true;
+  unsub=fbCol.onSnapshot(async snap=>{
+    let changed=false;const remote={};
+    for(const ch of snap.docChanges()){
+      const d=ch.doc.data();remote[d.date]=d;
+      const l=days[d.date];
+      if(!l||(d.updatedAt||0)>(l.updatedAt||0)){days[d.date]=d;await tx('days','readwrite',s=>s.put(d));changed=true}
+      else if((l.updatedAt||0)>(d.updatedAt||0))pushRemote(l);
+    }
+    if(first){ // ส่งข้อมูลในเครื่องที่ฝั่ง cloud ยังไม่มีขึ้นไป
+      first=false;
+      for(const l of Object.values(days))if(!remote[l.date])pushRemote(l);
+      toast('ซิงก์กับ cloud แล้ว');
+    }
+    if(changed)laterRender();
+  },e=>toast('ซิงก์ผิดพลาด: '+(e.code||e.message)));
+}
+async function syncInit(interactive){
+  let cfg=null;try{cfg=JSON.parse(localStorage.getItem('fbcfg')||'null')}catch(e){}
+  if(!cfg){
+    if(!interactive)return;
+    const r=await ask('วาง firebaseConfig จากโปรเจกต์ Firebase ของคุณ',[{area:1,ph:'{ apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }'}],'บันทึก');
+    if(!r)return;cfg=parseCfg(r[0]);
+    if(!cfg||!cfg.apiKey||!cfg.projectId){toast('อ่าน config ไม่ได้');return}
+    localStorage.setItem('fbcfg',JSON.stringify(cfg));
+  }
+  try{await fbLoad(cfg)}catch(e){toast('โหลด Firebase ไม่ได้ (ต้องออนไลน์)');return}
+  fbAuth=firebase.auth();
+  await new Promise(r=>{const u=fbAuth.onAuthStateChanged(x=>{u();r()})});
+  if(fbAuth.currentUser){startSync(fbAuth.currentUser);return}
+  if(!interactive)return;
+  const r=await ask('เข้าสู่ระบบ / สมัครบัญชีซิงก์',[{ph:'อีเมล',type:'email',ac:'email'},{ph:'รหัสผ่าน (6 ตัวขึ้นไป)',type:'password',ac:'current-password'}],'เข้าสู่ระบบ');
+  if(!r)return;
+  try{await fbAuth.signInWithEmailAndPassword(r[0],r[1])}
+  catch(e){
+    if(['auth/user-not-found','auth/invalid-credential','auth/invalid-login-credentials'].includes(e.code)){
+      if(!confirm('เข้าสู่ระบบไม่ได้ — สร้างบัญชีใหม่ด้วยอีเมลนี้หรือไม่? (ถ้ามีบัญชีอยู่แล้ว แปลว่ารหัสผ่านผิด กดยกเลิก)'))return;
+      try{await fbAuth.createUserWithEmailAndPassword(r[0],r[1])}catch(e2){toast('สมัครไม่ได้: '+(e2.code||e2.message));return}
+    }else{toast('เข้าสู่ระบบไม่ได้: '+(e.code||e.message));return}
+  }
+  startSync(fbAuth.currentUser);
+}
+document.getElementById('syncb').onclick=async()=>{
+  if(pushRemote){
+    if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
+      if(unsub)unsub();unsub=null;pushRemote=null;await fbAuth.signOut();setSyncLabel('☁ ตั้งค่าซิงก์');
+    }
+  }else syncInit(true);
+};
 document.getElementById('prev').onclick=()=>{if(view.getMonth()>0){view=new Date(view.getFullYear(),view.getMonth()-1,1);render()}};
 document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Date(view.getFullYear(),view.getMonth()+1,1);render()}};
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
@@ -385,6 +478,7 @@ if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWo
   const a=await tx('days','readonly',s=>s.getAll());a.forEach(r=>days[r.date]=r);
   cache=await tx('cache','readonly',s=>s.getAll())||[];
   render();
+  if(localStorage.getItem('fbcfg'))syncInit(false);
 })();
 </script>
 </body>
