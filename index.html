@@ -457,7 +457,7 @@ async function exportPdf(){
     const wt=w?`${(WC[w.code]||['','ไม่ทราบ'])[0]} ${(WC[w.code]||['','ไม่ทราบ'])[1]} · ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C · ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`:'ไม่มีข้อมูล';
     body.append(h('tr',{},
       h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()]),
-      h('td',{class:'ph'},r.photo?h('img',{src:r.photo}):'-',tm?`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.`:''),
+      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},r.photo?h('img',{src:r.photo,style:'display:block;margin:0 auto 4px;max-height:150px;max-width:230px'}):'-',tm?`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.`:''),
       h('td',{},r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
       h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
       h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||'')));
