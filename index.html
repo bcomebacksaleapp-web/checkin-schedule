@@ -97,6 +97,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #pdf{display:none}
 @media print{
  @page{size:A4 landscape;margin:10mm}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body>*:not(#pdf){display:none!important}
  body{background:#fff!important}
  #pdf{display:block;color:#000;background:#fff;font-size:11px}
@@ -484,8 +485,9 @@ async function exportPdf(){
     const st=effStatus(r);if(st)stCnt[st]=(stCnt[st]||0)+1;
     const wt=w?`${(WC[w.code]||['','ไม่ทราบ'])[0]} ${(WC[w.code]||['','ไม่ทราบ'])[1]} · ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C · ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`:'ไม่มีข้อมูล';
     body.append(h('tr',{},
-      h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()]),
-      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},st?h('div',{style:'font-weight:bold;margin-bottom:3px'},`${STAT[st][0]} ${STAT[st][1]}`):null,r.photo?h('img',{src:r.photo,style:'display:block;max-height:150px;max-width:230px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
+      h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()],
+        st?h('div',{style:'margin-top:5px;font-size:10px;font-weight:bold'},h('span',{style:`display:inline-block;width:11px;height:11px;border-radius:50%;background:${{g:'#22c55e',y:'#eab308',r:'#ef4444',b:'#3b82f6'}[st]};margin-right:3px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact`}),STAT[st][1]):null),
+      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},r.photo?h('img',{src:r.photo,style:'display:block;max-height:150px;max-width:230px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
       h('td',{},r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
       h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
       h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||'')));
