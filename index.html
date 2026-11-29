@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0b6cc0">
+<meta name="theme-color" content="#0f172a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ตาราง Check-in รายวัน</title>
@@ -96,46 +98,85 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 }
 #pdf{display:none}
 @media print{
- @page{size:A4 landscape;margin:10mm}
+ @page{size:A4 landscape;margin:12mm}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body>*:not(#pdf){display:none!important}
  body{background:#fff!important}
- #pdf{display:block;color:#000;background:#fff;font-size:11px}
- #pdf h1{font-size:18px;margin:0 0 4px}
- #pdf .sm{margin-bottom:8px}
+ #pdf{display:block;color:#0f172a;background:#fff;font-size:10.5px;font-family:'Sarabun','Segoe UI',Tahoma,sans-serif}
+ .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px}
+ .rp-t{font-size:20px;font-weight:700;color:#1e3a8a}.rp-s{font-size:13px;color:#475569}.rp-r{font-size:10px;color:#64748b}
+ .kpi{display:flex;gap:8px;margin-bottom:8px}
+ .k{flex:1;border:1px solid #cbd5e1;border-left:3px solid #1e3a8a;border-radius:3px;padding:5px 10px}
+ .kv{font-size:18px;font-weight:700}.kl{font-size:10px;color:#64748b}
+ .lg{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:10px;font-size:10px;color:#334155}
+ .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
  .pt{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
  .dr{break-inside:avoid;page-break-inside:avoid;margin-top:-1px}
- .dr .pt td{overflow-wrap:anywhere;overflow:hidden}
- .dr .pt img{max-width:100%!important;height:auto}
- .pt th,.pt td{border:1px solid #888;padding:4px;vertical-align:top;text-align:left}
- .pt th{background:#e5e7eb}
- .pt tr{page-break-inside:avoid}
+ .pt th,.pt td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;overflow:hidden}
+ .pt th{background:#1e3a8a;color:#fff;font-weight:600;border-color:#1e3a8a}
  .pt td.ph{text-align:center;vertical-align:middle}
- .pt img{max-height:150px;max-width:230px;display:block;margin:0 auto 4px}
- .pt .crit{background:#fdecec;color:#c62828}
+ .pt img{max-width:100%!important;max-height:150px;height:auto;display:block;margin:0 auto 4px;border-radius:2px}
+ .pt .crit{background:#fef2f2;color:#b91c1c}
+ .bd{display:inline-block;padding:0 5px;border-radius:3px;font-size:9px;font-weight:700;margin-left:4px}
+ .am{background:#fef3c7;color:#92400e}.bl{background:#dbeafe;color:#1e40af}
+ .mu{color:#64748b;font-size:9.5px}
+ .sig{display:flex;gap:60px;margin-top:28px;break-inside:avoid}
+ .sg{width:220px;text-align:center}.ln{border-bottom:1px solid #334155;height:30px;margin-bottom:4px}
 }
 #mdl{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
 #mdl form{background:var(--card);padding:16px;border-radius:12px;width:min(360px,100%);display:flex;flex-direction:column;gap:10px}
 #mdl input,#mdl textarea{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);width:100%;height:auto}
 </style>
+<style>
+:root{--bg:#eef2f6;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#dde3ea;--acc:#1e40af;--wk:#f3f6fa;--today:#fff7d6;--crit:#fef2f2;--critln:#fca5a5;--red:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e2e8f0;--mute:#94a3b8;--line:#243045;--acc:#60a5fa;--wk:#162033;--today:#3b3516;--crit:#2d1b1e;--critln:#7f3a3a;--red:#fca5a5}}
+body{font-family:'Sarabun','Segoe UI',Tahoma,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:#0f172a;color:#fff;box-shadow:0 1px 0 #ffffff14}
+h1{font-size:17px;font-weight:700;letter-spacing:.2px}
+header button,header .btn{background:#ffffff12;border-color:#ffffff26;color:#fff}
+header button:hover,header .btn:hover{background:#ffffff22;border-color:#ffffff55}
+header button.pri,header .btn.pri{background:#2563eb;border-color:#2563eb}
+header button.pri:hover{background:#1d4ed8}
+button,.btn{border-radius:6px;font-weight:500}
+.mon{color:#fff;font-weight:600}
+th.mband,th.mband.alt{background:#1e3a8a;color:#fff;letter-spacing:.3px}
+thead th{font-weight:600}
+th.d{font-size:15px}
+th.d small{font-size:11px}
+th.d .rn{color:#2563eb;font-weight:700;font-size:11px}
+td.lbl,th.lbl{color:var(--mute);font-size:12px;font-weight:600;letter-spacing:.3px}
+.photo,.map{border-radius:6px}
+input.tn,textarea,select.st{border-radius:6px}
+.wrap{padding-top:10px}
+#legend summary{color:var(--acc);font-weight:500}
+#sum h2{font-size:16px;border-left:4px solid #dc2626;padding-left:8px}
+.wxh{display:flex;align-items:center;gap:10px}
+.wxh .big{font-size:30px;line-height:1}
+.wxh .tt{font-size:18px;font-weight:700}
+.wxh .ds{color:var(--mute);font-size:12px}
+.wxg{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:8px;font-size:13px}
+.wxg span:nth-child(odd){color:var(--mute)}
+.wx .hint{background:#f59e0b1f;border-left:3px solid #f59e0b;border-radius:4px}
+.rt{border-radius:6px}
+</style>
 </head>
 <body>
 <header>
-  <h1>📍 ตาราง Check-in เริ่มงานรายวัน</h1>
+  <h1>Check-in เริ่มงานรายวัน</h1>
   <span id="yrs"></span>
   <button id="prev">◀</button><span class="mon" id="mon"></span><button id="next">▶</button>
   <span id="mchips"></span>
   <button id="today">วันนี้</button>
   <div id="acts">
-  <label class="btn pri">⬆ อัพรูป (จัดลงวันตามรูปอัตโนมัติ)<input id="bulk" type="file" accept="image/*" multiple hidden></label>
-  <button id="pdfb">📄 PDF เดือนนี้</button>
-  <button id="facb">🏭 โรงงาน</button>
-  <button id="syncb">☁ ตั้งค่าซิงก์</button>
+  <label class="btn pri">อัพรูป (จัดลงวันอัตโนมัติ)<input id="bulk" type="file" accept="image/*" multiple hidden></label>
+  <button id="pdfb">PDF เดือนนี้</button>
+  <button id="facb">โรงงาน</button>
+  <button id="syncb">ตั้งค่าซิงก์</button>
   <button id="exp">สำรองข้อมูล</button>
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
   </div>
 </header>
-<details id="legend"><summary>🎨 ความหมายสีสถานะเริ่มงาน</summary>
+<details id="legend"><summary>ความหมายสีสถานะเริ่มงาน</summary>
 <div>🟢 <b>ปกติ</b> — เริ่มงานตามเวลา ไม่มีปัญหา</div>
 <div>🟡 <b>แจ้งเตือน</b> — เริ่มช้า (เกิน 08:30) / มีข้อสังเกต → ต้องใส่หมายเหตุ</div>
 <div>🔴 <b>หยุด</b> — เริ่มงานไม่ได้ / หยุดงาน เช่น ฝน อันตราย ถูกสั่งหยุด → ต้องใส่หมายเหตุ</div>
@@ -235,15 +276,15 @@ async function getWeather(date,lat,lng){
   }
   return null;
 }
-function setRn(k,on){const e=document.querySelector(`th[data-d="${k}"] .rn`);if(e)e.textContent=on?'🌧':''}
+function setRn(k,on){const e=document.querySelector(`th[data-d="${k}"] .rn`);if(e)e.textContent=on?'ฝน':''}
 function rainTick(k,w){
   const r=days[k]||{date:k};
   const auto=!!(w&&w.rain>=1);
   const on=r.rainTick!==undefined?r.rainTick:auto;
   const cb=h('input',{type:'checkbox'});cb.checked=on;setRn(k,on);
-  const lab=h('label',{class:'rt'+(on?' on':'')},cb,on?'🌧 ฝนตก (ติ๊กแล้ว)':'ฝนตกหน้างาน?');
+  const lab=h('label',{class:'rt'+(on?' on':'')},cb,on?'ฝนตก (ยืนยันแล้ว)':'ฝนตกหน้างาน?');
   cb.onchange=async()=>{const x=days[k]||{date:k};x.rainTick=cb.checked;await save(x);
-    lab.className='rt'+(cb.checked?' on':'');setRn(k,cb.checked);lab.lastChild.textContent=cb.checked?'🌧 ฝนตก (ติ๊กแล้ว)':'ฝนตกหน้างาน?'};
+    lab.className='rt'+(cb.checked?' on':'');setRn(k,cb.checked);lab.lastChild.textContent=cb.checked?'ฝนตก (ยืนยันแล้ว)':'ฝนตกหน้างาน?'};
   return lab;
 }
 function wxCell(el,w,k){
@@ -256,11 +297,9 @@ function wxCell(el,w,k){
   if(w.wind>=30)hints.push('ลมแรง ระวังงานสูง/ปั้นจั่น');
   if(w.tmax>=36)hints.push('ร้อนจัด จัดพักดื่มน้ำ');
   el.append(
-    h('div',{class:'big'},ic),h('div',{},h('b',{},tx)),
-    h('div',{},`🌡 ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`),
-    h('div',{},`🌧 ฝน ${w.rain??0} มม.`),
-    h('div',{},`💨 ลมสูงสุด ${Math.round(w.wind)} กม./ชม.`),
-    ...(hints.length?[h('div',{class:'hint'},'⚠ '+hints.join(' · '))]:[]),
+    h('div',{class:'wxh'},h('div',{class:'big'},ic),h('div',{},h('div',{class:'tt'},`${Math.round(w.tmin)}–${Math.round(w.tmax)}°C`),h('div',{class:'ds'},tx))),
+    h('div',{class:'wxg'},h('span',{},'ปริมาณฝน'),h('span',{},`${w.rain??0} มม.`),h('span',{},'ลมสูงสุด'),h('span',{},`${Math.round(w.wind)} กม./ชม.`)),
+    ...(hints.length?[h('div',{class:'hint'},hints.join(' · '))]:[]),
     h('div',{class:'tag'},w.cached?`จาก cache (ห่าง ${w.dist.toFixed(1)} กม.)`:'ดึงใหม่ (Open-Meteo)'),
     rainTick(k,w));
 }
@@ -324,7 +363,7 @@ function render(){
   const t=document.getElementById('tbl');t.textContent='';
   const r1=h('tr',{},h('th',{class:'lbl'},''),h('th',{class:'mband'+(y%2?' alt':''),colspan:n},`${TH_M[m]} ${y}`));
   const r2=h('tr',{},h('th',{class:'lbl'},'หัวข้อ'));
-  const rows=[['📷 รูป Check-in',[]],['🗺 แผนที่',[]],['⛅ สภาพอากาศ',[]],['🚩 จุด Critical / คอมเพลน',[]]].map(([l])=>h('tr',{},h('td',{class:'lbl'},l)));
+  const rows=[['รูป Check-in',[]],['แผนที่',[]],['สภาพอากาศ',[]],['จุด Critical / คอมเพลน',[]]].map(([l])=>h('tr',{},h('td',{class:'lbl'},l)));
   const wxJobs=[];
   for(let d=1;d<=n;d++){
     const k=key(y,m,d),dow=new Date(y,m,d).getDay(),we=dow===0||dow===6,r=days[k]||{};
@@ -333,16 +372,16 @@ function render(){
     const sel=h('select',{class:'st',title:'สถานะเริ่มงาน',onchange:async()=>{const x=days[k]||{date:k};x.status=sel.value;await save(x);render()}},
       ...[['','— สถานะ —'],['g','🟢 ปกติ'],['y','🟡 แจ้งเตือน'],['r','🔴 หยุด'],['b','🔵 พิเศษ']].map(([v,t])=>h('option',{value:v},t)));
     sel.value=es;
-    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'🌧':''),sel));
+    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'ฝน':''),sel));
     // photo
     const t0=r.takenAt?new Date(r.takenAt):null;
     const late=!!(t0&&t0.getHours()*60+t0.getMinutes()>LATE_MIN);
     const ph=h('div',{class:'photo'+(r.photo?' has':'')});
     if(r.photo){
       const tm=r.takenAt?new Date(r.takenAt):null;
-      const cap=tm?`${tm.getDate()} ${TH_S[tm.getMonth()]} ${tm.getFullYear()} · ${pad(tm.getHours())}:${pad(tm.getMinutes())}${r.timeSrc==='file'?' (จากไฟล์)':''}${late?' ⏰ เกิน 08:30':''}`:'';
+      const cap=tm?`${tm.getDate()} ${TH_S[tm.getMonth()]} ${tm.getFullYear()} · ${pad(tm.getHours())}:${pad(tm.getMinutes())}${r.timeSrc==='file'?' (จากไฟล์)':''}${late?' · เกิน 08:30':''}`:'';
       ph.append(h('img',{src:r.photo,alt:k}),
-        h('div',{class:'cap'},cap,h('br'),r.factory?h('b',{},'🏭 '+r.factory):null,r.factory?h('br'):null,r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
+        h('div',{class:'cap'},cap,h('br'),r.factory?h('b',{},r.factory):null,r.factory?h('br'):null,r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
         h('div',{class:'tools'},
           h('button',{title:'เปลี่ยนรูป',onclick:e=>{e.stopPropagation();pickFor(k)}},'เปลี่ยน'),
           h('button',{title:'ลบรูป',onclick:async e=>{e.stopPropagation();if(!confirm('ลบรูปวันที่ '+k+'?'))return;
@@ -367,13 +406,13 @@ function render(){
         h('div',{class:'small'},`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)} · `,
           h('a',{href:`https://www.google.com/maps?q=${r.lat},${r.lng}`,target:'_blank'},'เปิดแผนที่'),' · ',
           h('button',{onclick:()=>editCoord(k)},'แก้พิกัด')));
-      const fi=h('input',{class:'tn',list:'facl',placeholder:'🏭 ชื่อโรงงาน'+(r.place?` (เช่น ${r.place.split(',')[0]})`:' (ดึงอัตโนมัติถ้าใกล้ที่เคยใส่)')});
+      const fi=h('input',{class:'tn',list:'facl',placeholder:'ชื่อโรงงาน'+(r.place?` (เช่น ${r.place.split(',')[0]})`:' (ดึงอัตโนมัติถ้าใกล้ที่เคยใส่)')});
       fi.value=r.factory||'';let ft;
       fi.oninput=()=>{clearTimeout(ft);ft=setTimeout(async()=>{const x=days[k];x.factory=fi.value.trim();x.factoryAuto=false;await save(x);await upsertFac(x.lat,x.lng,x.factory);refreshFacList();
         let ch=false;for(const o of Object.values(days)){if(o.date!==k&&autoFac(o)){await save(o);ch=true}}
         if(ch){toast('ใส่ชื่อโรงงานให้วันที่ใกล้เคียงอัตโนมัติแล้ว');laterRender()}},500)};
       mp.append(fi);
-      if(r.factoryAuto&&r.factory)mp.append(h('div',{class:'small'},'✨ ดึงอัตโนมัติจากโรงงานที่อยู่ใกล้ (แก้ได้)'));
+      if(r.factoryAuto&&r.factory)mp.append(h('div',{class:'small'},'ดึงอัตโนมัติจากโรงงานที่อยู่ใกล้ (แก้ได้)'));
     }else mp.append(h('div',{class:'map',style:'display:flex;align-items:center;justify-content:center'},h('button',{onclick:()=>editCoord(k)},'＋ ใส่พิกัด')));
     // weather
     const wx=h('div',{class:'wx'});
@@ -394,7 +433,7 @@ function renderSummary(){
   const y=view.getFullYear(),m=view.getMonth(),p=`${y}-${pad(m+1)}-`;
   const items=Object.values(days).filter(r=>r.date.startsWith(p)&&r.note&&r.note.trim()).sort((a,b)=>a.date<b.date?-1:1);
   const s=document.getElementById('sum');s.textContent='';
-  s.append(h('h2',{},`🚩 สรุปจุด Critical เดือน ${TH_M[m]} ${y}`),h('button',{class:'pri',style:'width:100%;min-height:48px;font-size:16px;margin-bottom:8px',onclick:exportPdf},`📄 ส่งออก PDF เดือน ${TH_M[m]} ${y}`));
+  s.append(h('h2',{},`สรุปจุด Critical เดือน ${TH_M[m]} ${y}`),h('button',{class:'pri',style:'width:100%;min-height:48px;font-size:16px;margin-bottom:8px',onclick:exportPdf},`ส่งออก PDF เดือน ${TH_M[m]} ${y}`));
   s.append(items.length?h('ul',{},items.map(r=>h('li',{},h('b',{},`${+r.date.slice(8)} ${TH_S[m]}: `),r.note))):h('div',{class:'small'},'ยังไม่มีบันทึก'));
 }
 
@@ -428,7 +467,7 @@ async function fbLoad(cfg){
   firebase.initializeApp(cfg);
 }
 function startSync(user){
-  setSyncLabel('☁ ซิงก์: เปิด');
+  setSyncLabel('ซิงก์: เปิด');
   const db=firebase.firestore();
   fbCol=db.collection('users').doc(user.uid).collection('days');
   pushRemote=async rec=>{
@@ -484,7 +523,7 @@ async function syncInit(interactive){
 document.getElementById('syncb').onclick=async()=>{
   if(pushRemote){
     if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
-      if(unsub)unsub();unsub=null;pushRemote=null;await fbAuth.signOut();setSyncLabel('☁ ตั้งค่าซิงก์');
+      if(unsub)unsub();unsub=null;pushRemote=null;await fbAuth.signOut();setSyncLabel('ตั้งค่าซิงก์');
     }
   }else syncInit(true);
 };
@@ -499,7 +538,7 @@ function openFacs(){
   const box=h('div',{style:'background:var(--card);padding:14px;border-radius:12px;width:min(460px,100%);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:8px'});
   const draw=()=>{
     box.textContent='';
-    box.append(h('b',{},'🏭 ชื่อโรงงาน & พิกัด'),h('div',{class:'small'},`รูปที่ถ่ายในรัศมี ${FAC_R*1000} ม. จากพิกัดนี้ จะใส่ชื่อให้อัตโนมัติ`));
+    box.append(h('b',{},'ชื่อโรงงาน & พิกัด'),h('div',{class:'small'},`รูปที่ถ่ายในรัศมี ${FAC_R*1000} ม. จากพิกัดนี้ จะใส่ชื่อให้อัตโนมัติ`));
     for(const c of cache.filter(x=>x.type==='fac')){
       const n=h('input',{placeholder:'ชื่อโรงงาน'});n.value=c.data;
       const g=h('input',{placeholder:'lat,lng'});g.value=`${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
@@ -520,8 +559,11 @@ async function exportPdf(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
   toast('กำลังเตรียม PDF…');
   const box=document.getElementById('pdf');box.textContent='';
-  const head=h('tr',{},...['วันที่','รูป Check-in','สถานที่ / พิกัด','สภาพอากาศ','จุด Critical / คอมเพลน'].map(t=>h('th',{},t)));
-  const stCnt={};const body=h('div',{});const cg=()=>h('colgroup',{},...[7,28,30,18,17].map(w=>h('col',{style:`width:${w}%`})));let cnt=0,rainDays=0,crit=0;
+  const COL={g:'#16a34a',y:'#ca8a04',r:'#dc2626',b:'#2563eb'};
+  const dot=c=>h('span',{class:'dot',style:`background:${COL[c]}`});
+  const cg=()=>h('colgroup',{},...[9,27,29,18,17].map(w=>h('col',{style:`width:${w}%`})));
+  const head=h('tr',{},...['วันที่ / สถานะ','รูป Check-in','โรงงาน / สถานที่','สภาพอากาศ','จุด Critical / คอมเพลน'].map(t=>h('th',{},t)));
+  const stCnt={},body=h('div',{});let cnt=0,rainDays=0,crit=0,lateN=0;
   for(let d=1;d<=n;d++){
     const k=key(y,m,d),r=days[k];
     if(!r||!(r.photo||r.note||r.lat!=null||r.rainTick))continue;
@@ -529,22 +571,29 @@ async function exportPdf(){
     const w=r.lat!=null?await getWeather(k,r.lat,r.lng):null;
     const rained=r.rainTick!==undefined?r.rainTick:!!(w&&w.rain>=1);
     if(rained)rainDays++;if(r.note&&r.note.trim())crit++;
+    const lt=isLate(r);if(lt)lateN++;
     const tm=r.takenAt?new Date(r.takenAt):null;
     const st=effStatus(r);if(st)stCnt[st]=(stCnt[st]||0)+1;
-    const wt=w?`${(WC[w.code]||['','ไม่ทราบ'])[0]} ${(WC[w.code]||['','ไม่ทราบ'])[1]} · ${Math.round(w.tmin)}–${Math.round(w.tmax)}°C · ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`:'ไม่มีข้อมูล';
+    const wc=w?(WC[w.code]||['','ไม่ทราบ'])[1]:null;
     body.append(h('div',{class:'dr'},h('table',{class:'pt'},cg(),h('tbody',{},h('tr',{},
-      h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('br'),TH_D[new Date(y,m,d).getDay()],
-        st?h('div',{style:'margin-top:5px;font-size:10px;font-weight:bold'},h('span',{style:`display:inline-block;width:11px;height:11px;border-radius:50%;background:${{g:'#22c55e',y:'#eab308',r:'#ef4444',b:'#3b82f6'}[st]};margin-right:3px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact`}),STAT[st][1]):null),
-      h('td',{class:'ph',style:'text-align:center;vertical-align:middle'},h('div',{style:'display:flex;flex-direction:column;align-items:center'},r.photo?h('img',{src:r.photo,style:'display:block;width:auto;height:auto;max-width:100%;max-height:150px;margin-bottom:4px'}):'-',tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.${tm.getHours()*60+tm.getMinutes()>LATE_MIN?' ⏰':''}`):null,r.timeNote?h('div',{style:'color:#b45309;font-size:10px'},'หมายเหตุ: '+r.timeNote):null)),
-      h('td',{},r.factory?h('b',{},'🏭 '+r.factory):null,r.factory?h('br'):null,r.place||'',h('br'),r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'),
-      h('td',{},wt,rained?h('div',{},'🌧 ฝนตก'):null),
+      h('td',{},h('b',{},`${d} ${TH_S[m]}`),h('div',{class:'mu'},TH_D[new Date(y,m,d).getDay()]),
+        st?h('div',{style:'margin-top:5px;font-size:10px;font-weight:700'},dot(st),STAT[st][1]):null),
+      h('td',{class:'ph'},r.photo?h('img',{src:r.photo}):'-',
+        tm?h('div',{},`${pad(tm.getHours())}:${pad(tm.getMinutes())} น.`,lt?h('span',{class:'bd am'},'เกินเวลา'):null):null,
+        r.timeNote?h('div',{class:'mu',style:'color:#92400e'},'หมายเหตุ: '+r.timeNote):null),
+      h('td',{},r.factory?h('b',{},r.factory):null,r.factory?h('br'):null,r.place||'',h('div',{class:'mu'},r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
+      h('td',{},w?h('b',{},wc):'ไม่มีข้อมูล',w?h('div',{},`${Math.round(w.tmin)}–${Math.round(w.tmax)} °C`):null,w?h('div',{},`ฝน ${w.rain??0} มม. · ลม ${Math.round(w.wind)} กม./ชม.`):null,rained?h('span',{class:'bd bl',style:'margin:3px 0 0'},'ฝนตก'):null),
       h('td',{class:r.note&&r.note.trim()?'crit':''},r.note||''))))));
   }
-  box.append(h('h1',{},`สรุป Check-in ${TH_M[m]} ${y}`),
-    h('div',{class:'sm'},`บันทึก ${cnt} วัน · ฝนตก ${rainDays} วัน · มีจุด Critical ${crit} วัน`),
-    h('div',{class:'sm'},Object.entries(STAT).map(([c,v])=>`${v[0]} ${v[1]} ${stCnt[c]||0} วัน = ${v[2]}`).join('  |  ')),
-    h('table',{class:'pt'},cg(),h('thead',{},head)),body);
   if(!cnt){toast('เดือนนี้ยังไม่มีข้อมูลให้ส่งออก');return}
+  const now=new Date();
+  box.append(
+    h('div',{class:'rp-head'},h('div',{},h('div',{class:'rp-t'},'รายงานการ Check-in เริ่มงาน'),h('div',{class:'rp-s'},`ประจำเดือน ${TH_M[m]} ${y}`)),
+      h('div',{class:'rp-r'},`จัดทำเมื่อ ${now.getDate()} ${TH_S[now.getMonth()]} ${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())} น.`)),
+    h('div',{class:'kpi'},...[['วันที่บันทึก',cnt],['วันฝนตก',rainDays],['เข้างานเกิน 08:30',lateN],['วันที่มีจุด Critical',crit]].map(([l,v])=>h('div',{class:'k'},h('div',{class:'kv'},String(v)),h('div',{class:'kl'},l)))),
+    h('div',{class:'lg'},...Object.entries(STAT).map(([c,v])=>h('span',{},dot(c),`${v[1]} ${stCnt[c]||0} วัน — ${v[2]}`))),
+    h('table',{class:'pt'},cg(),h('thead',{},head)),body,
+    h('div',{class:'sig'},...['ผู้บันทึก','ผู้ตรวจสอบ'].map(t=>h('div',{class:'sg'},h('div',{class:'ln'}),t,h('div',{class:'mu'},'วันที่ ____ / ____ / ________')))));
   const old=document.title;document.title=`Check-in-${y}-${pad(m+1)}`;
   window.onafterprint=()=>{document.title=old;box.textContent=''};
   setTimeout(()=>window.print(),400);
