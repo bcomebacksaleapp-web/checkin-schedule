@@ -476,36 +476,71 @@ async function fbLoad(cfg){
   await loadScript(b+'app-compat.js');await loadScript(b+'auth-compat.js');await loadScript(b+'firestore-compat.js');
   firebase.initializeApp(cfg);
 }
+const sync={ok:0,err:'',last:null,pending:0};
+function updSync(){setSyncLabel(sync.err?'ซิงก์: ผิดพลาด':(sync.pending?'ซิงก์: กำลังส่ง…':'ซิงก์: เปิด'))}
 function startSync(user){
-  setSyncLabel('ซิงก์: เปิด');
+  sync.err='';sync.pending=0;updSync();
   const db=firebase.firestore();
   fbCol=db.collection('users').doc(user.uid).collection('days');
   pushRemote=async rec=>{
+    sync.pending++;updSync();
     try{
-      const d={...rec};
+      const d=JSON.parse(JSON.stringify(rec)); // ตัดค่า undefined ที่ Firestore ไม่รับ
       if(JSON.stringify(d).length>950000){delete d.photo;toast('รูปใหญ่เกินไปสำหรับซิงก์ (ซิงก์เฉพาะข้อความ)')}
-      await fbCol.doc(rec.date).set(d);
-    }catch(e){toast('ซิงก์ไม่สำเร็จ: '+fbMsg(e))}
+      await Promise.race([fbCol.doc(rec.date).set(d),new Promise((_,j)=>setTimeout(()=>j({code:'timeout'}),12000))]);
+      sync.ok++;sync.last=Date.now();sync.err='';
+    }catch(e){sync.err=fbMsg(e);toast('ซิงก์ไม่สำเร็จ: '+sync.err)}
+    finally{sync.pending--;updSync()}
   };
   if(unsub)unsub();
-  let first=true;
-  unsub=fbCol.onSnapshot(async snap=>{
-    let changed=false;const remote={};
+  let first=true,gotServer=false;
+  setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=FB_ERR.timeout;updSync();toast(sync.err)}},12000);
+  unsub=fbCol.onSnapshot({includeMetadataChanges:true},async snap=>{
+    if(!snap.metadata.fromCache){gotServer=true;sync.last=Date.now();if(sync.err===FB_ERR.timeout)sync.err='';updSync()}
+    let changed=false;
     for(const ch of snap.docChanges()){
-      const d=ch.doc.data();remote[d.date]=d;
-      const l=days[d.date];
+      const d=ch.doc.data(),l=days[d.date];
       if(!l||(d.updatedAt||0)>(l.updatedAt||0)){days[d.date]=d;await tx('days','readwrite',s=>s.put(d));changed=true}
-      else if((l.updatedAt||0)>(d.updatedAt||0))pushRemote(l);
+      else if((l.updatedAt||0)>(d.updatedAt||0)&&!snap.metadata.fromCache)pushRemote(l);
     }
-    if(first){ // ส่งข้อมูลในเครื่องที่ฝั่ง cloud ยังไม่มีขึ้นไป
+    if(first&&!snap.metadata.fromCache){ // ส่งข้อมูลในเครื่องที่ฝั่ง cloud ยังไม่มีขึ้นไป
       first=false;
-      for(const l of Object.values(days))if(!remote[l.date])pushRemote(l);
-      toast('ซิงก์กับ cloud แล้ว');
+      const have=new Set(snap.docs.map(x=>x.id));
+      for(const l of Object.values(days))if(!have.has(l.date))pushRemote(l);
+      toast('เชื่อมต่อ cloud แล้ว');
     }
     if(changed)seedFacs().then(laterRender);
-  },e=>toast('ซิงก์ผิดพลาด: '+fbMsg(e)));
+  },e=>{sync.err=fbMsg(e);updSync();toast('ซิงก์ผิดพลาด: '+sync.err)});
+}
+function syncDialog(){
+  const m=h('div',{id:'mdl'});
+  const t=sync.last?new Date(sync.last).toLocaleString('th-TH'):'ยังไม่เคยสำเร็จ';
+  m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px'},
+    h('b',{},'สถานะซิงก์'),
+    h('div',{},'บัญชี: '+((fbAuth&&fbAuth.currentUser&&fbAuth.currentUser.email)||'-')),
+    h('div',{},'ติดต่อ cloud ล่าสุด: '+t),
+    h('div',{},`ข้อมูลในเครื่อง: ${Object.keys(days).length} วัน`),
+    sync.err?h('div',{style:'color:#dc2626;line-height:1.4'},sync.err):h('div',{style:'color:#16a34a'},'ไม่มีข้อผิดพลาด'),
+    h('button',{class:'pri',onclick:async()=>{
+      m.remove();toast('กำลังส่งข้อมูลทั้งหมดขึ้น cloud…');
+      for(const r of Object.values(days)){await pushRemote(r);if(sync.err)break}
+      toast(sync.err?'ส่งไม่สำเร็จ: '+sync.err:'ส่งข้อมูลทั้งหมดขึ้น cloud แล้ว');
+    }},'ส่งข้อมูลทั้งหมดขึ้น cloud ตอนนี้'),
+    h('button',{onclick:async()=>{
+      m.remove();
+      if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
+        if(unsub)unsub();unsub=null;pushRemote=null;await fbAuth.signOut();setSyncLabel('ตั้งค่าซิงก์');
+      }
+    }},'ออกจากระบบ'),
+    h('button',{onclick:()=>m.remove()},'ปิด')));
+  document.body.append(m);
 }
 const FB_ERR={
+ 'timeout':'ติดต่อ Firestore ไม่ได้ — ตรวจว่าสร้าง Database แล้ว (Firebase → Firestore Database → Create database) และตั้ง Rules แล้ว',
+ 'unavailable':'ติดต่อ Firestore ไม่ได้ — ยังไม่ได้สร้าง Database หรือไม่มีอินเทอร์เน็ต',
+ 'not-found':'ยังไม่ได้สร้าง Firestore Database ในโปรเจกต์ (Firestore Database → Create database)',
+ 'failed-precondition':'Firestore ยังไม่พร้อมใช้งาน — ตรวจว่าสร้าง Database แล้ว',
+ 'resource-exhausted':'โควต้า Firestore ฟรีเต็มวันนี้ ลองใหม่พรุ่งนี้',
  'auth/operation-not-allowed':'ยังไม่ได้เปิดล็อกอินแบบอีเมล/รหัสผ่านใน Firebase (Authentication → Sign-in method → Email/Password → Enable)',
  'auth/invalid-api-key':'API key ไม่ถูกต้อง — กด "ใส่ firebaseConfig ใหม่"',
  'auth/invalid-credential':'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือยังไม่เคยสมัคร — ถ้าเป็นครั้งแรกให้กด "สมัครบัญชีใหม่"',
@@ -566,13 +601,7 @@ async function syncInit(interactive){
   }
   startSync(fbAuth.currentUser);
 }
-document.getElementById('syncb').onclick=async()=>{
-  if(pushRemote){
-    if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
-      if(unsub)unsub();unsub=null;pushRemote=null;await fbAuth.signOut();setSyncLabel('ตั้งค่าซิงก์');
-    }
-  }else syncInit(true);
-};
+document.getElementById('syncb').onclick=()=>{if(pushRemote)syncDialog();else syncInit(true)};
 document.getElementById('prev').onclick=()=>{if(view.getMonth()>0){view=new Date(view.getFullYear(),view.getMonth()-1,1);render()}};
 document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Date(view.getFullYear(),view.getMonth()+1,1);render()}};
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
