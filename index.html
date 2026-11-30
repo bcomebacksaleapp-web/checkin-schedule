@@ -485,7 +485,7 @@ function startSync(user){
       const d={...rec};
       if(JSON.stringify(d).length>950000){delete d.photo;toast('รูปใหญ่เกินไปสำหรับซิงก์ (ซิงก์เฉพาะข้อความ)')}
       await fbCol.doc(rec.date).set(d);
-    }catch(e){toast('ซิงก์ไม่สำเร็จ: '+(e.code||e.message))}
+    }catch(e){toast('ซิงก์ไม่สำเร็จ: '+fbMsg(e))}
   };
   if(unsub)unsub();
   let first=true;
@@ -503,7 +503,41 @@ function startSync(user){
       toast('ซิงก์กับ cloud แล้ว');
     }
     if(changed)seedFacs().then(laterRender);
-  },e=>toast('ซิงก์ผิดพลาด: '+(e.code||e.message)));
+  },e=>toast('ซิงก์ผิดพลาด: '+fbMsg(e)));
+}
+const FB_ERR={
+ 'auth/operation-not-allowed':'ยังไม่ได้เปิดล็อกอินแบบอีเมล/รหัสผ่านใน Firebase (Authentication → Sign-in method → Email/Password → Enable)',
+ 'auth/invalid-api-key':'API key ไม่ถูกต้อง — กด "ใส่ firebaseConfig ใหม่"',
+ 'auth/invalid-credential':'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือยังไม่เคยสมัคร — ถ้าเป็นครั้งแรกให้กด "สมัครบัญชีใหม่"',
+ 'auth/invalid-login-credentials':'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือยังไม่เคยสมัคร — ถ้าเป็นครั้งแรกให้กด "สมัครบัญชีใหม่"',
+ 'auth/user-not-found':'ยังไม่มีบัญชีนี้ — กด "สมัครบัญชีใหม่"',
+ 'auth/wrong-password':'รหัสผ่านผิด',
+ 'auth/invalid-email':'รูปแบบอีเมลไม่ถูกต้อง',
+ 'auth/weak-password':'รหัสผ่านสั้นเกินไป (ต้อง 6 ตัวขึ้นไป)',
+ 'auth/email-already-in-use':'อีเมลนี้มีบัญชีแล้ว — กด "เข้าสู่ระบบ"',
+ 'auth/network-request-failed':'เชื่อมต่ออินเทอร์เน็ตไม่ได้',
+ 'auth/too-many-requests':'ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่',
+ 'auth/configuration-not-found':'ยังไม่ได้เปิดใช้ Authentication ในโปรเจกต์ Firebase (เข้า Authentication แล้วกด Get started)',
+ 'permission-denied':'ยังไม่ได้ตั้งกฎ Firestore — ใส่กฎให้ผู้ใช้เข้าถึงเฉพาะข้อมูลของตัวเอง แล้วลองใหม่'};
+const fbMsg=e=>FB_ERR[e.code]||('ผิดพลาด: '+(e.code||e.message));
+function loginDialog(err){
+  return new Promise(res=>{
+    const em=h('input',{type:'email',placeholder:'อีเมล',autocomplete:'email'});
+    const pw=h('input',{type:'password',placeholder:'รหัสผ่าน (6 ตัวขึ้นไป)',autocomplete:'current-password'});
+    const m=h('div',{id:'mdl'});
+    const done=v=>{m.remove();res(v)};
+    const go=mode=>{if(!em.value.trim()||!pw.value)return;done({mode,email:em.value.trim(),pw:pw.value})};
+    const f=h('form',{onsubmit:e=>{e.preventDefault();go('in')}},
+      h('b',{},'ซิงก์ข้อมูลข้ามเครื่อง'),
+      err?h('div',{style:'color:#dc2626;font-size:13px;line-height:1.4'},err):null,
+      em,pw,
+      h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},
+        h('button',{class:'pri',type:'submit'},'เข้าสู่ระบบ'),
+        h('button',{type:'button',onclick:()=>go('up')},'สมัครบัญชีใหม่'),
+        h('button',{type:'button',onclick:()=>done(null)},'ยกเลิก')),
+      h('button',{type:'button',style:'font-size:12px',onclick:()=>done('cfg')},'ใส่ firebaseConfig ใหม่'));
+    m.append(f);document.body.append(m);em.focus();
+  });
 }
 async function syncInit(interactive){
   let cfg=null;try{cfg=JSON.parse(localStorage.getItem('fbcfg')||'null')}catch(e){}
@@ -519,14 +553,16 @@ async function syncInit(interactive){
   await new Promise(r=>{const u=fbAuth.onAuthStateChanged(x=>{u();r()})});
   if(fbAuth.currentUser){startSync(fbAuth.currentUser);return}
   if(!interactive)return;
-  const r=await ask('เข้าสู่ระบบ / สมัครบัญชีซิงก์',[{ph:'อีเมล',type:'email',ac:'email'},{ph:'รหัสผ่าน (6 ตัวขึ้นไป)',type:'password',ac:'current-password'}],'เข้าสู่ระบบ');
-  if(!r)return;
-  try{await fbAuth.signInWithEmailAndPassword(r[0],r[1])}
-  catch(e){
-    if(['auth/user-not-found','auth/invalid-credential','auth/invalid-login-credentials'].includes(e.code)){
-      if(!confirm('เข้าสู่ระบบไม่ได้ — สร้างบัญชีใหม่ด้วยอีเมลนี้หรือไม่? (ถ้ามีบัญชีอยู่แล้ว แปลว่ารหัสผ่านผิด กดยกเลิก)'))return;
-      try{await fbAuth.createUserWithEmailAndPassword(r[0],r[1])}catch(e2){toast('สมัครไม่ได้: '+(e2.code||e2.message));return}
-    }else{toast('เข้าสู่ระบบไม่ได้: '+(e.code||e.message));return}
+  let err='';
+  while(true){
+    const r=await loginDialog(err);
+    if(!r)return;
+    if(r==='cfg'){localStorage.removeItem('fbcfg');toast('ลบ config แล้ว — ปิดแล้วเปิดแอปใหม่ แล้วกดซิงก์เพื่อใส่ใหม่');return}
+    try{
+      if(r.mode==='up')await fbAuth.createUserWithEmailAndPassword(r.email,r.pw);
+      else await fbAuth.signInWithEmailAndPassword(r.email,r.pw);
+      break;
+    }catch(e){err=fbMsg(e)}
   }
   startSync(fbAuth.currentUser);
 }
