@@ -267,7 +267,16 @@ const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 const todayKey=()=>{const t=new Date();return key(t.getFullYear(),t.getMonth(),t.getDate())};
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',/ไม่สำเร็จ|ผิดพลาด/.test(t)?8000:4000)}
 function h(tag,a={},...k){const e=document.createElement(tag);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
-async function save(rec){rec.updatedAt=Date.now();days[rec.date]=rec;await tx('days','readwrite',s=>s.put(rec));if(pushRemote)pushRemote(rec)}
+/* ขอบเขตซิงก์: ค่าเริ่มต้น = ซิงก์อัตโนมัติเฉพาะเดือนปัจจุบัน + เดือนที่เคยสำรองขึ้น cloud แล้ว
+   เดือนอื่นสำรองได้เมื่อเลื่อนไปเดือนนั้นแล้วกด "สำรองเดือนนี้" */
+const monthOf=d=>d.slice(0,7);
+const curMonth=()=>todayKey().slice(0,7);
+const viewMonth=()=>key(view.getFullYear(),view.getMonth(),1).slice(0,7);
+let cloudMonths=new Set();
+function syncCurOnly(){try{return localStorage.getItem('syncCur')!=='0'}catch(e){return true}}
+function autoAllowed(date){return !syncCurOnly()||monthOf(date)===curMonth()||cloudMonths.has(monthOf(date))}
+const TH_MY=mk=>{const[y,m]=mk.split('-').map(Number);return (typeof TH_M!=='undefined'?TH_M[m-1]:m)+' '+y};
+async function save(rec){rec.updatedAt=Date.now();days[rec.date]=rec;await tx('days','readwrite',s=>s.put(rec));if(pushRemote&&autoAllowed(rec.date))pushRemote(rec)}
 
 /* ---------- geo / cache ---------- */
 function km(a,b,c,d){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r;
@@ -597,6 +606,7 @@ function startSync(user){
   setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=fbMsg({code:'timeout',message:'โหลดข้อมูลจาก cloud ไม่ได้ภายใน 20 วินาที'});updSync();toast(sync.err)}},20000);
   unsub=fbCol.onSnapshot({includeMetadataChanges:true},async snap=>{
     if(!snap.metadata.fromCache){gotServer=true;sync.last=Date.now();updSync()}
+    cloudMonths=new Set(snap.docs.map(x=>x.id.slice(0,7)));
     let changed=false;
     for(const ch of snap.docChanges()){
       if(ch.type==='removed')continue;
@@ -615,7 +625,7 @@ function startSync(user){
     if(first&&!snap.metadata.fromCache){ // ส่งข้อมูลในเครื่องที่ฝั่ง cloud ยังไม่มีขึ้นไป
       first=false;toast('เชื่อมต่อ cloud แล้ว');
       const have=new Set(snap.docs.map(x=>x.id));
-      const miss=Object.values(days).filter(l=>!have.has(l.date));
+      const miss=Object.values(days).filter(l=>!have.has(l.date)&&autoAllowed(l.date));
       if(miss.length)pushMany(miss,{quiet:true});
     }
     if(changed)seedFacs().then(laterRender);
@@ -656,7 +666,7 @@ async function cloudReport(){
   const hasPh=d=>!!(d&&(d.photoSig||d.photo));
   const local=Object.values(days);
   const all=[...new Set([...Object.keys(cloud),...local.map(r=>r.date)])].sort().reverse();
-  const missing=local.filter(r=>!cloud[r.date]||(r.photo&&!hasPh(cloud[r.date]))||((r.updatedAt||0)>(cloud[r.date].updatedAt||0)));
+  const missing=local.filter(r=>autoAllowed(r.date)).filter(r=>!cloud[r.date]||(r.photo&&!hasPh(cloud[r.date]))||((r.updatedAt||0)>(cloud[r.date].updatedAt||0)));
   const cPh=Object.values(cloud).filter(hasPh).length, lPh=local.filter(r=>r.photo).length;
   const ST={g:'🟢',y:'🟡',r:'🔴'};
   const row=k=>{
@@ -697,7 +707,15 @@ function syncDialog(){
     h('div',{},'ติดต่อ cloud ล่าสุด: '+t),
     h('div',{},`ข้อมูลในเครื่อง: ${Object.keys(days).length} วัน`),
     sync.err?h('div',{style:'color:#dc2626;line-height:1.4;white-space:pre-line;font-size:13px'},h('b',{style:'font-size:15px'},'🔴 Sick'),h('br'),sync.err):h('div',{style:'color:#16a34a;font-weight:bold'},'🟢 Working'),
-    h('button',{class:'pri',onclick:async()=>{m.remove();await pushMany(Object.values(days),{force:true})}},'ส่งข้อมูลทั้งหมดขึ้น cloud ตอนนี้'),
+    (()=>{const cb=h('input',{type:'checkbox',style:'width:18px;height:18px'});cb.checked=syncCurOnly();
+      cb.onchange=()=>{try{localStorage.setItem('syncCur',cb.checked?'1':'0')}catch(e){};m.remove();syncDialog()};
+      return h('label',{style:'display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35;cursor:pointer'},cb,
+        h('span',{},h('b',{},'Sync เฉพาะเดือนปัจจุบัน'),h('br'),h('span',{style:'color:var(--mute);font-size:12px'},
+          `ซิงก์อัตโนมัติเฉพาะ ${TH_MY(curMonth())} และเดือนที่สำรองไว้แล้ว`+(cloudMonths.size?` (${[...cloudMonths].sort().map(TH_MY).join(', ')})`:''))))})(),
+    (()=>{const mk=viewMonth(),list=Object.values(days).filter(r=>monthOf(r.date)===mk);
+      return h('button',{class:'pri',onclick:async()=>{m.remove();if(!list.length){toast('เดือนนี้ยังไม่มีข้อมูล');return}await pushMany(list,{force:true})}},
+        `สำรองเดือน ${TH_MY(mk)} ขึ้น cloud (${list.length} วัน)`)})(),
+    syncCurOnly()?null:h('button',{onclick:async()=>{m.remove();await pushMany(Object.values(days),{force:true})}},'ส่งข้อมูลทั้งหมดทุกเดือนขึ้น cloud'),
     h('button',{onclick:()=>{m.remove();cloudReport()}},'ดูรายการที่สำรองบน cloud แล้ว'),
     h('button',{onclick:async()=>{
       m.remove();
@@ -803,8 +821,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v34',APP_BUILD='2026-12-01';
+const APP_VER='v35',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v35','ติ้ก Sync เฉพาะเดือนปัจจุบัน + ปุ่มสำรองทีละเดือน'],
   ['v34','เพิ่มหน้า About app'],
   ['v33','แถบ Loading % ตอนซิงก์'],
   ['v32','แก้ PDF บน iPhone (สร้างไฟล์ + แชร์)'],
