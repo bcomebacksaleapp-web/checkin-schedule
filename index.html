@@ -843,8 +843,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v44',APP_BUILD='2026-12-01';
+const APP_VER='v45',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v45','PDF iPhone: จัดหน้าละ 2–3 วัน (วาดทีละวันแล้วจัดหน้าตามขนาดจริง)'],
   ['v44','PDF iPhone: ไม่ย่อหน้า (เต็มความกว้างเสมอ), ตัดคำไทยด้วย Intl.Segmenter'],
   ['v43','PDF: มีแค่วันเดียว รวมเป็นหน้าเดียวพร้อมลายเซ็น'],
   ['v42','PDF iPhone: แก้หน้าถูกย่อ/ตารางแคบ (วาดด้วย html2canvas ตรงขนาด 1030px)'],
@@ -982,23 +983,36 @@ async function pdfFile(box,fname){
     if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
     thaiBreaks(x);
-    // แบ่งเป็นหน้า A4 แล้ววาดทีละหน้า — iPhone วาด canvas ใหญ่เกิน ~16 ล้านพิกเซลไม่ได้ (ได้หน้าว่าง)
-    const pages=splitPages(x);
+    // วาดทีละบล็อก (หัวรายงาน / แต่ละวัน / วันสุดท้าย+ลายเซ็น) แล้วจัดลงหน้า A4 ตามความสูงที่วาดได้จริง
+    // ไม่วัดจากหน้าจอ iPhone (ซึ่งขยายตัวอักษรเอง ทำให้คำนวณแถวสูงเกินจริงจนเหลือหน้าละวัน)
+    // และ canvas แต่ละชิ้นเล็ก ไม่ชนขีดจำกัด ~16 ล้านพิกเซลของ iPhone
     scrollTo(0,0); // html2canvas บน iOS เลื่อนภาพตามตำแหน่ง scroll
+    const SC=1.6,W=281,H=194,M=8,K=W/1030; // K = มม. ต่อ 1px ของรายงาน
     const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'});
-    for(let i=0;i<pages.length;i++){
-      busy.textContent=`กำลังสร้าง PDF… หน้า ${i+1}/${pages.length}`;
-      pages.forEach((p,k)=>p.style.display=k===i?'block':'none');
-      const pg=pages[i];
-      const cv=cropBottom(await html2canvas(pg,{scale:1.6,backgroundColor:'#ffffff',useCORS:true,logging:false,
-        width:1030,windowWidth:1030,scrollX:0,scrollY:0}));
-      // วางเต็มความกว้างเสมอ (ไม่ย่อทั้งหน้า) — ถ้าสูงเกินหน้า ตัดต่อหน้าถัดไป
-      const W=281,H=194,sliceH=Math.floor(cv.width*H/W);
-      for(let y=0;y<cv.height;y+=sliceH){
-        const hpx=Math.min(sliceH,cv.height-y);
-        const c=document.createElement('canvas');c.width=cv.width;c.height=hpx;c.getContext('2d').drawImage(cv,0,-y);
-        if(pdf.__n)pdf.addPage('a4','landscape');pdf.__n=(pdf.__n||0)+1;
-        pdf.addImage(c.toDataURL('image/jpeg',0.85),'JPEG',8,8,W,W*hpx/cv.width);
+    const render=el=>html2canvas(el,{scale:SC,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1030,scrollX:0,scrollY:0});
+    const mmH=cv=>cv.height/SC*K;
+    const els=[...x.children];
+    const head=x.querySelector('.pthead');
+    const headCv=head?await render(head):null,headH=headCv?mmH(headCv):0;
+    let y=M,pages=1,headOnPage=false;
+    const newPage=()=>{pdf.addPage('a4','landscape');pages++;y=M;headOnPage=false};
+    const draw=(cv,hmm)=>{pdf.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',M,y,W,hmm);y+=hmm};
+    const blocks=els.filter(el=>el!==head);
+    for(let i=0;i<blocks.length;i++){
+      const el=blocks[i],isRow=el.classList.contains('dr')||el.classList.contains('tail');
+      busy.textContent=`กำลังสร้าง PDF… ${i+1}/${blocks.length}`;
+      const cv=await render(el),hmm=mmH(cv);
+      const need=hmm+(isRow&&!headOnPage?headH:0);
+      if(y>M&&y+need>M+H)newPage();
+      if(isRow&&!headOnPage&&headCv){draw(headCv,headH);headOnPage=true}
+      if(y+hmm<=M+H+0.5){draw(cv,hmm);continue}
+      // บล็อกสูงเกินหน้า (เช่นหมายเหตุยาวมาก) → ตัดต่อหน้าถัดไป ไม่ย่อ
+      let off=0;
+      while(off<cv.height){
+        const room=Math.floor((M+H-y)/K*SC),hpx=Math.min(room,cv.height-off);
+        const c=document.createElement('canvas');c.width=cv.width;c.height=hpx;c.getContext('2d').drawImage(cv,0,-off);
+        draw(c,hpx/SC*K);off+=hpx;
+        if(off<cv.height)newPage();
       }
     }
     const blob=pdf.output('blob');
@@ -1008,31 +1022,8 @@ async function pdfFile(box,fname){
     const url=URL.createObjectURL(file);
     const a=h('a',{href:url,download:fname+'.pdf'});document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    toast(`Export PDF แล้ว: ${fname}.pdf (${pages.length} หน้า — ดูในแอป Files → Downloads)`);
+    toast(`Export PDF แล้ว: ${fname}.pdf (${pages} หน้า — ดูในแอป Files → Downloads)`);
   }finally{wrap.remove();busy.remove();box.textContent='';scrollTo(sx,sy)}
-}
-/* แบ่งเนื้อหาเป็นหน้า: แถววันไม่ถูกตัด, หัวตารางซ้ำทุกหน้า, แถวสุดท้ายอยู่กับลายเซ็น (.tail)
-   พื้นที่หน้า A4 แนวนอนขอบ 8 มม. = 281×194 มม. → สูง 1030×194/281 px */
-function splitPages(x){
-  const PAGE_H=Math.floor(1030*194/281)-4;
-  const els=[...x.children];
-  const hOf=el=>{const cs=getComputedStyle(el);return el.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0)};
-  const hs=els.map(hOf);
-  const head=x.querySelector('.pthead'),headH=head?hOf(head):0;
-  const pages=[];let cur,used;
-  const np=()=>{cur=h('div',{class:'pdfx pg'});pages.push(cur);used=0};
-  np();
-  // มีแค่วันเดียว → รวมทุกอย่าง (หัวรายงาน + วัน + ลายเซ็น) ไว้หน้าเดียว ถ้าสูงเกินหน้าจะต่อหน้าถัดไป
-  if(x.querySelectorAll('.dr').length<=1){els.forEach(el=>cur.append(el));x.textContent='';x.append(cur);return pages}
-  els.forEach((el,i)=>{
-    if(used>0&&used+hs[i]>PAGE_H){
-      np();
-      if(head&&(el.classList.contains('dr')||el.classList.contains('tail'))){cur.append(head.cloneNode(true));used+=headH}
-    }
-    cur.append(el);used+=hs[i];
-  });
-  x.textContent='';pages.forEach(p=>x.append(p));
-  return pages;
 }
 async function exportPdf(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
