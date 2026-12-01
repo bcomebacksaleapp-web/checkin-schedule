@@ -842,8 +842,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v39',APP_BUILD='2026-12-01';
+const APP_VER='v40',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v40','PDF iPhone: แก้อักษรไทยซ้อนกัน'],
   ['v39','PDF: หน้าลายเซ็นมีแถววันสุดท้ายเสมอ, แถวไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า'],
   ['v38','iPhone: Export PDF เป็นไฟล์ตรง (ไม่เปิดหน้าแชร์) + หน้าแอปไม่ซูมออก'],
   ['v37','PDF: คอม = Print Preview, iPhone = ไฟล์ PDF + แชร์ (แก้ PDF หน้าว่าง)'],
@@ -940,6 +941,31 @@ const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').ma
 
 /* แบ่งหน้าเอง: แถววันไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า, แถวสุดท้ายอยู่หน้าเดียวกับลายเซ็น
    ความสูงหน้า = A4 แนวนอน ขอบ 8 มม. → 194 มม. บนกระดาษกว้าง 281 มม. (html2pdf วางเนื้อหากว้าง ~1062px) */
+/* แก้อักษรไทยซ้อน: html2canvas ตัดคำไทยเองไม่ตรงกับเบราว์เซอร์ (ไทยไม่มีเว้นวรรค)
+   → อ่านจุดขึ้นบรรทัดจริงจากเบราว์เซอร์ แล้วแทรก <br> ให้ทุกบรรทัดเป็นข้อความแยกกัน */
+function fixWrap(x){
+  const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('th',{granularity:'grapheme'}):null;
+  const tw=document.createTreeWalker(x,NodeFilter.SHOW_TEXT);const nodes=[];
+  while(tw.nextNode())if(tw.currentNode.nodeValue.trim())nodes.push(tw.currentNode);
+  const r=document.createRange();
+  for(const n of nodes){
+    const t=n.nodeValue;
+    const idx=seg?[...seg.segment(t)].map(g=>g.index):[...t].map((_,i)=>i);
+    let prev=null;const cuts=[];
+    for(const i of idx){
+      r.setStart(n,i);r.setEnd(n,Math.min(t.length,i+1));
+      const rc=r.getClientRects()[0];if(!rc||!rc.height)continue;
+      if(prev!==null&&rc.top>prev+rc.height*0.5)cuts.push(i);
+      prev=rc.top;
+    }
+    if(cuts.length){
+      const parts=[];let a=0;for(const c of cuts.sort((p,q)=>p-q)){parts.push(t.slice(a,c));a=c}parts.push(t.slice(a));
+      const frag=document.createDocumentFragment();
+      parts.forEach((pt,k)=>{if(k)frag.append(document.createElement('br'));frag.append(pt.replace(/^\s+/,''))});
+      n.replaceWith(frag);
+    }
+  }
+}
 function paginate(x){
   // ต้องตรงกับที่ html2pdf ตัดหน้า: floor(กว้าง canvas × 194/281) ÷ scale
   const SC=1.6,PAGE_H=Math.floor(Math.floor(1062*SC)*194/281)/SC;
@@ -967,6 +993,7 @@ async function pdfFile(box,fname){
   while(box.firstChild)x.append(box.firstChild);document.body.append(wrap);
   try{
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
+    fixWrap(x);
     paginate(x);
     const blob=await html2pdf().set({
       margin:[8,8,8,8],filename:fname+'.pdf',
