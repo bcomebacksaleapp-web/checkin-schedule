@@ -272,7 +272,7 @@ function h(tag,a={},...k){const e=document.createElement(tag);for(const[x,v]of O
 const monthOf=d=>d.slice(0,7);
 const curMonth=()=>todayKey().slice(0,7);
 const viewMonth=()=>key(view.getFullYear(),view.getMonth(),1).slice(0,7);
-let cloudMonths=new Set();
+let cloudMonths=new Set(),cloudDocs={};
 function syncCurOnly(){try{return localStorage.getItem('syncCur')!=='0'}catch(e){return true}}
 function autoAllowed(date){return !syncCurOnly()||monthOf(date)===curMonth()||cloudMonths.has(monthOf(date))}
 const TH_MY=mk=>{const[y,m]=mk.split('-').map(Number);return (typeof TH_M!=='undefined'?TH_M[m-1]:m)+' '+y};
@@ -560,6 +560,13 @@ async function compressForSync(dataUrl){
 }
 const withTimeout=pr=>Promise.race([pr,new Promise((_,j)=>setTimeout(()=>j({code:'timeout',message:'ไม่ตอบกลับภายใน '+WRITE_TIMEOUT/1000+' วินาที'}),WRITE_TIMEOUT))]);
 let fbPhotos=null;
+/* วันไหนต้องส่งจริง: ยังไม่มีบน cloud / ในเครื่องใหม่กว่า / รูปบน cloud ไม่ตรง */
+function needsPush(r){
+  const c=cloudDocs[r.date];if(!c)return true;
+  if((r.updatedAt||0)>(c.updatedAt||0))return true;
+  if(r.photo){const sg=r.photoSig||sigOf(r.photo);if(c.photoSig!==sg)return true}
+  return false;
+}
 async function pullPhoto(date,sig){
   try{
     const snap=await fbPhotos.doc(date).get();
@@ -581,7 +588,9 @@ function startSync(user){
       if(rec.photo){
         if(!rec.photoSig){rec.photoSig=sigOf(rec.photo);await tx('days','readwrite',s=>s.put(rec))}
         d.photoSig=rec.photoSig;
-        if(opt.force||upMap()[rec.date]!==rec.photoSig){
+        const c=cloudDocs[rec.date];
+        const onCloud=upMap()[rec.date]===rec.photoSig||(c&&!c.legacy&&c.photoSig===rec.photoSig);
+        if(opt.force||!onCloud){
           const ph=await compressForSync(rec.photo);
           await withTimeout(fbPhotos.doc(rec.date).set({date:rec.date,photo:ph,sig:rec.photoSig,updatedAt:Date.now()}));
           setUp(rec.date,rec.photoSig);
@@ -607,6 +616,7 @@ function startSync(user){
   unsub=fbCol.onSnapshot({includeMetadataChanges:true},async snap=>{
     if(!snap.metadata.fromCache){gotServer=true;sync.last=Date.now();updSync()}
     cloudMonths=new Set(snap.docs.map(x=>x.id.slice(0,7)));
+    cloudDocs={};for(const x of snap.docs){const d=x.data();cloudDocs[x.id]={updatedAt:d.updatedAt||0,photoSig:d.photoSig||(d.photo?sigOf(d.photo):null),legacy:!!d.photo}}
     let changed=false;
     for(const ch of snap.docChanges()){
       if(ch.type==='removed')continue;
@@ -631,26 +641,30 @@ function startSync(user){
     if(changed)seedFacs().then(laterRender);
   },e=>{sync.err=fbMsg(e);updSync();toast('ซิงก์ผิดพลาด: '+sync.err)});
 }
-/* ส่งทีละวัน วันไหนพลาดข้ามไป แล้วสรุปท้าย */
+/* ส่งเฉพาะวันที่เปลี่ยน (ข้ามวันที่ cloud มีครบแล้ว) ส่งพร้อมกัน 3 วัน วันไหนพลาดข้ามไป แล้วสรุปท้าย */
 async function pushMany(list,opt={}){
   const fails=[];let n=0;
+  const all=list.length;
+  if(!opt.force)list=list.filter(needsPush);
+  const skipped=all-list.length;
+  if(!list.length){if(!opt.quiet)toast(`สำรองครบแล้ว ${all} วัน — ไม่มีอะไรต้องส่ง`);return fails}
   list=[...list].sort((a,b)=>a.date.localeCompare(b.date));
   showProg('Loading',0,list.length);
-  try{
-    for(const r of list){
+  let i=0;
+  const worker=async()=>{while(i<list.length){const r=list[i++];
       const err=await pushRemote(r,{...opt,quiet:true});
       if(err)fails.push([r.date,err]);
-      n++;showProg(`Loading · ${r.date}`,n,list.length);
-    }
-  }finally{hideProg()}
+      n++;showProg(`Loading · ${r.date}`,n,list.length)}};
+  try{await Promise.all([worker(),worker(),worker()])}finally{hideProg()}
   sync.err=fails.length?`ส่งไม่สำเร็จ ${fails.length} วัน`:'';updSync();
-  if(fails.length||!opt.quiet)showSummary(list.length,fails);
+  if(fails.length||!opt.quiet)showSummary(list.length,fails,skipped);
   return fails;
 }
-function showSummary(total,fails){
+function showSummary(total,fails,skipped=0){
   const m=h('div',{id:'mdl'});
   m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(420px,100%);max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px'},
     h('b',{},fails.length?`ส่งสำเร็จ ${total-fails.length}/${total} วัน`:`ส่งครบ ${total} วันแล้ว`),
+    skipped?h('div',{style:'font-size:13px;color:var(--mute)'},`ข้าม ${skipped} วันที่บน cloud ครบอยู่แล้ว`):null,
     ...fails.map(([d,e])=>h('div',{style:'color:#dc2626;font-size:13px;white-space:pre-line;border-top:1px solid var(--line);padding-top:6px'},d+'\n'+e)),
     h('button',{onclick:()=>m.remove()},'ปิด')));
   document.body.append(m);
@@ -693,7 +707,7 @@ async function cloudReport(){
     missing.length
       ?h('div',{style:'color:#d97706;font-size:13px'},`ยังไม่ครบ ${missing.length} วัน`)
       :h('div',{style:'color:#16a34a;font-size:13px'},'สำรองครบทุกวันแล้ว'),
-    missing.length?h('button',{class:'pri',onclick:async()=>{m.remove();await pushMany(missing,{force:true})}},`ส่งเฉพาะที่ขาด (${missing.length} วัน)`):null,
+    missing.length?h('button',{class:'pri',onclick:async()=>{m.remove();await pushMany(missing)}},`ส่งเฉพาะที่ขาด (${missing.length} วัน)`):null,
     ...all.map(row),
     h('button',{onclick:()=>m.remove()},'ปิด')));
   document.body.append(m);
@@ -712,10 +726,12 @@ function syncDialog(){
       return h('label',{style:'display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35;cursor:pointer'},cb,
         h('span',{},h('b',{},'Sync เฉพาะเดือนปัจจุบัน'),h('br'),h('span',{style:'color:var(--mute);font-size:12px'},
           `ซิงก์อัตโนมัติเฉพาะ ${TH_MY(curMonth())} และเดือนที่สำรองไว้แล้ว`+(cloudMonths.size?` (${[...cloudMonths].sort().map(TH_MY).join(', ')})`:''))))})(),
-    (()=>{const mk=viewMonth(),list=Object.values(days).filter(r=>monthOf(r.date)===mk);
-      return h('button',{class:'pri',onclick:async()=>{m.remove();if(!list.length){toast('เดือนนี้ยังไม่มีข้อมูล');return}await pushMany(list,{force:true})}},
-        `สำรองเดือน ${TH_MY(mk)} ขึ้น cloud (${list.length} วัน)`)})(),
-    syncCurOnly()?null:h('button',{onclick:async()=>{m.remove();await pushMany(Object.values(days),{force:true})}},'ส่งข้อมูลทั้งหมดทุกเดือนขึ้น cloud'),
+    (()=>{const mk=viewMonth(),list=Object.values(days).filter(r=>monthOf(r.date)===mk),need=list.filter(needsPush).length;
+      return h('div',{style:'display:flex;flex-direction:column;gap:6px'},
+        h('button',{class:need?'pri':'',onclick:async()=>{m.remove();if(!list.length){toast('เดือนนี้ยังไม่มีข้อมูล');return}await pushMany(list)}},
+          need?`สำรองเดือน ${TH_MY(mk)} (${need} วันที่ยังไม่ขึ้น)`:`✓ เดือน ${TH_MY(mk)} อยู่บน cloud ครบแล้ว (${list.length} วัน)`),
+        list.length?h('button',{style:'font-size:12px',onclick:async()=>{m.remove();if(confirm(`ส่งใหม่ทั้งเดือน ${TH_MY(mk)} ${list.length} วัน (รวมรูป)? ใช้เมื่อสงสัยว่าข้อมูลบน cloud ไม่ครบ`))await pushMany(list,{force:true})}},'บังคับส่งใหม่ทั้งเดือน'):null)})(),
+    syncCurOnly()?null:h('button',{onclick:async()=>{m.remove();await pushMany(Object.values(days))}},'ส่งทุกเดือนที่ยังไม่ขึ้น cloud'),
     h('button',{onclick:()=>{m.remove();cloudReport()}},'ดูรายการที่สำรองบน cloud แล้ว'),
     h('button',{onclick:async()=>{
       m.remove();
@@ -821,8 +837,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v35',APP_BUILD='2026-12-01';
+const APP_VER='v36',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v36','ซิงก์เร็วขึ้น: ข้ามวันที่ cloud ครบแล้ว + ส่งพร้อมกัน 3 วัน; PDF กลับเป็น Print Preview แบบเดิม'],
   ['v35','ติ้ก Sync เฉพาะเดือนปัจจุบัน + ปุ่มสำรองทีละเดือน'],
   ['v34','เพิ่มหน้า About app'],
   ['v33','แถบ Loading % ตอนซิงก์'],
@@ -910,7 +927,7 @@ document.getElementById('pdfb').onclick=async()=>{
   finally{b.disabled=false}
 };
 // iPhone/iPad ไอคอน Home Screen และมือถือ สั่ง window.print() ไม่ได้/ไม่เสถียร → สร้างไฟล์ PDF เองแล้วแชร์
-const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').matches;
+const PDF_AS_FILE=typeof window.print!=='function'; // ทุกเครื่องใช้หน้า Print Preview แบบเดิม
 
 async function pdfFile(box,fname){
   toast('กำลังสร้างไฟล์ PDF… (อาจใช้เวลา 10–30 วินาที)');
