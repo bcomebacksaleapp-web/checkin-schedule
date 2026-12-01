@@ -843,8 +843,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v43',APP_BUILD='2026-12-01';
+const APP_VER='v44',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v44','PDF iPhone: ไม่ย่อหน้า (เต็มความกว้างเสมอ), ตัดคำไทยด้วย Intl.Segmenter'],
   ['v43','PDF: มีแค่วันเดียว รวมเป็นหน้าเดียวพร้อมลายเซ็น'],
   ['v42','PDF iPhone: แก้หน้าถูกย่อ/ตารางแคบ (วาดด้วย html2canvas ตรงขนาด 1030px)'],
   ['v41','PDF iPhone: แก้หน้าว่าง (วาดทีละหน้า แทน canvas ใหญ่ก้อนเดียว)'],
@@ -943,30 +944,31 @@ document.getElementById('pdfb').onclick=async()=>{
 // คอม = Print Preview / มือถือ-iPhone = สร้างไฟล์ PDF แล้วเปิดหน้าแชร์ทันที (ไม่มี preview)
 const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').matches||typeof window.print!=='function';
 
-/* แก้อักษรไทยซ้อน: html2canvas ตัดคำไทยเองไม่ตรงกับเบราว์เซอร์ (ไทยไม่มีเว้นวรรค)
-   → อ่านจุดขึ้นบรรทัดจริงจากเบราว์เซอร์ แล้วแทรก <br> ให้ทุกบรรทัดเป็นข้อความแยกกัน */
-function fixWrap(x){
-  const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('th',{granularity:'grapheme'}):null;
+/* แก้อักษรไทยซ้อน: html2canvas หาจุดตัดคำไทยไม่ได้ (ไทยไม่มีเว้นวรรค) คำยาวที่ข้ามบรรทัดจึงถูกวาดทับกัน
+   → ตัดคำด้วย Intl.Segmenter แล้วแทรก zero-width space ระหว่างคำ ให้ทั้งเบราว์เซอร์และ html2canvas ตัดบรรทัดตรงกัน
+   (ไม่อาศัยการวัด layout ของ iPhone ซึ่งขยายตัวอักษรเองได้) */
+function thaiBreaks(x){
+  if(typeof Intl==='undefined'||!Intl.Segmenter)return;
+  const seg=new Intl.Segmenter('th',{granularity:'word'});
   const tw=document.createTreeWalker(x,NodeFilter.SHOW_TEXT);const nodes=[];
-  while(tw.nextNode())if(tw.currentNode.nodeValue.trim())nodes.push(tw.currentNode);
-  const r=document.createRange();
+  while(tw.nextNode())if(/[฀-๿]/.test(tw.currentNode.nodeValue))nodes.push(tw.currentNode);
   for(const n of nodes){
-    const t=n.nodeValue;
-    const idx=seg?[...seg.segment(t)].map(g=>g.index):[...t].map((_,i)=>i);
-    let prev=null;const cuts=[];
-    for(const i of idx){
-      r.setStart(n,i);r.setEnd(n,Math.min(t.length,i+1));
-      const rc=r.getClientRects()[0];if(!rc||!rc.height)continue;
-      if(prev!==null&&rc.top>prev+rc.height*0.5)cuts.push(i);
-      prev=rc.top;
+    let out='',prevWord=false;
+    for(const g of seg.segment(n.nodeValue)){
+      const w=g.isWordLike||/[฀-๿]/.test(g.segment);
+      if(prevWord&&w)out+='​';
+      out+=g.segment;prevWord=w&&!/\s$/.test(g.segment);
     }
-    if(cuts.length){
-      const parts=[];let a=0;for(const c of cuts.sort((p,q)=>p-q)){parts.push(t.slice(a,c));a=c}parts.push(t.slice(a));
-      const frag=document.createDocumentFragment();
-      parts.forEach((pt,k)=>{if(k)frag.append(document.createElement('br'));frag.append(pt.replace(/^\s+/,''))});
-      n.replaceWith(frag);
-    }
+    n.nodeValue=out;
   }
+}
+/* ตัดขอบขาวด้านล่างของ canvas (กันภาพสูงเกินจริงแล้วถูกย่อทั้งหน้า) */
+function cropBottom(cv){
+  const g=cv.getContext('2d'),w=cv.width,h=cv.height,d=g.getImageData(0,0,w,h).data;
+  let last=0;
+  for(let y=h-1;y>=0&&!last;y--){const o=y*w*4;for(let i=0;i<w*4;i+=16){if(d[o+i]<245||d[o+i+1]<245||d[o+i+2]<245){last=y;break}}}
+  const nh=Math.min(h,last+12);if(nh>=h-2)return cv;
+  const c=document.createElement('canvas');c.width=w;c.height=nh;c.getContext('2d').drawImage(cv,0,0);return c;
 }
 async function pdfFile(box,fname){
   // วาดในกรอบ fixed ขนาดเท่าจอ + overflow:hidden (ไม่ดันหน้าจอให้ซูมออก) ใต้จอทึบ "กำลังสร้าง PDF"
@@ -979,7 +981,7 @@ async function pdfFile(box,fname){
     if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
-    fixWrap(x);
+    thaiBreaks(x);
     // แบ่งเป็นหน้า A4 แล้ววาดทีละหน้า — iPhone วาด canvas ใหญ่เกิน ~16 ล้านพิกเซลไม่ได้ (ได้หน้าว่าง)
     const pages=splitPages(x);
     scrollTo(0,0); // html2canvas บน iOS เลื่อนภาพตามตำแหน่ง scroll
@@ -988,11 +990,16 @@ async function pdfFile(box,fname){
       busy.textContent=`กำลังสร้าง PDF… หน้า ${i+1}/${pages.length}`;
       pages.forEach((p,k)=>p.style.display=k===i?'block':'none');
       const pg=pages[i];
-      const cv=await html2canvas(pg,{scale:1.6,backgroundColor:'#ffffff',useCORS:true,logging:false,
-        width:1030,height:Math.ceil(pg.scrollHeight),windowWidth:1030,windowHeight:Math.max(800,Math.ceil(pg.scrollHeight)),scrollX:0,scrollY:0,x:0,y:0});
-      if(i)pdf.addPage('a4','landscape');
-      const W=281,H=194;let w=W,hh=W*cv.height/cv.width;if(hh>H){hh=H;w=H*cv.width/cv.height}
-      pdf.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',8,8,w,hh);
+      const cv=cropBottom(await html2canvas(pg,{scale:1.6,backgroundColor:'#ffffff',useCORS:true,logging:false,
+        width:1030,windowWidth:1030,scrollX:0,scrollY:0}));
+      // วางเต็มความกว้างเสมอ (ไม่ย่อทั้งหน้า) — ถ้าสูงเกินหน้า ตัดต่อหน้าถัดไป
+      const W=281,H=194,sliceH=Math.floor(cv.width*H/W);
+      for(let y=0;y<cv.height;y+=sliceH){
+        const hpx=Math.min(sliceH,cv.height-y);
+        const c=document.createElement('canvas');c.width=cv.width;c.height=hpx;c.getContext('2d').drawImage(cv,0,-y);
+        if(pdf.__n)pdf.addPage('a4','landscape');pdf.__n=(pdf.__n||0)+1;
+        pdf.addImage(c.toDataURL('image/jpeg',0.85),'JPEG',8,8,W,W*hpx/cv.width);
+      }
     }
     const blob=pdf.output('blob');
     busy.remove();
@@ -1015,7 +1022,7 @@ function splitPages(x){
   const pages=[];let cur,used;
   const np=()=>{cur=h('div',{class:'pdfx pg'});pages.push(cur);used=0};
   np();
-  // มีแค่วันเดียว → รวมทุกอย่าง (หัวรายงาน + วัน + ลายเซ็น) ไว้หน้าเดียว ถ้าสูงเกินจะย่อให้พอดีหน้าตอนใส่ลง PDF
+  // มีแค่วันเดียว → รวมทุกอย่าง (หัวรายงาน + วัน + ลายเซ็น) ไว้หน้าเดียว ถ้าสูงเกินหน้าจะต่อหน้าถัดไป
   if(x.querySelectorAll('.dr').length<=1){els.forEach(el=>cur.append(el));x.textContent='';x.append(cur);return pages}
   els.forEach((el,i)=>{
     if(used>0&&used+hs[i]>PAGE_H){
