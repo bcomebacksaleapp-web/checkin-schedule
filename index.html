@@ -843,8 +843,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v42',APP_BUILD='2026-12-01';
+const APP_VER='v43',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v43','PDF: มีแค่วันเดียว รวมเป็นหน้าเดียวพร้อมลายเซ็น'],
   ['v42','PDF iPhone: แก้หน้าถูกย่อ/ตารางแคบ (วาดด้วย html2canvas ตรงขนาด 1030px)'],
   ['v41','PDF iPhone: แก้หน้าว่าง (วาดทีละหน้า แทน canvas ใหญ่ก้อนเดียว)'],
   ['v40','PDF iPhone: แก้อักษรไทยซ้อนกัน'],
@@ -1014,6 +1015,8 @@ function splitPages(x){
   const pages=[];let cur,used;
   const np=()=>{cur=h('div',{class:'pdfx pg'});pages.push(cur);used=0};
   np();
+  // มีแค่วันเดียว → รวมทุกอย่าง (หัวรายงาน + วัน + ลายเซ็น) ไว้หน้าเดียว ถ้าสูงเกินจะย่อให้พอดีหน้าตอนใส่ลง PDF
+  if(x.querySelectorAll('.dr').length<=1){els.forEach(el=>cur.append(el));x.textContent='';x.append(cur);return pages}
   els.forEach((el,i)=>{
     if(used>0&&used+hs[i]>PAGE_H){
       np();
