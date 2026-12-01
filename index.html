@@ -178,36 +178,36 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
 
 /* สำเนาสไตล์รายงานสำหรับสร้าง PDF บนมือถือ (html2pdf) */
 #pdfwrap{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;opacity:0}
-#pdfwrap #pdfx{position:absolute;left:0;top:0}
+#pdfwrap>.pdfx{position:absolute;left:0;top:0}
 #pdfbusy{position:fixed;inset:0;z-index:90;background:#0f172acc;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;text-align:center;padding:24px}
-#pdfx{position:static;width:1030px;padding:0;-webkit-print-color-adjust:exact}
-#pdfx{color:#0f172a;background:#fff;font-size:10.5px;font-family:'Sarabun','Segoe UI',Tahoma,sans-serif}
-#pdfx .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px}
-#pdfx .rp-t{font-size:20px;font-weight:700;color:#1e3a8a}
-#pdfx .rp-s{font-size:13px;color:#475569}
-#pdfx .rp-r{font-size:10px;color:#64748b}
-#pdfx .kpi{display:flex;gap:8px;margin-bottom:8px}
-#pdfx .k{flex:1;border:1px solid #cbd5e1;border-left:3px solid #1e3a8a;border-radius:3px;padding:5px 10px}
-#pdfx .kv{font-size:18px;font-weight:700}
-#pdfx .kl{font-size:10px;color:#64748b}
-#pdfx .lg{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:10px;font-size:10px;color:#334155}
-#pdfx .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
-#pdfx .pt{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
-#pdfx .dr{break-inside:avoid;page-break-inside:avoid;margin-top:-1px}
-#pdfx .pthead{margin-top:-1px}
-#pdfx .pt th,#pdfx .pt td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;overflow:hidden}
-#pdfx .pt th{background:#1e3a8a;color:#fff;font-weight:600;border-color:#1e3a8a}
-#pdfx .pt td.ph{text-align:center;vertical-align:middle}
-#pdfx .pt img{max-width:100%!important;max-height:150px;height:auto;display:block;margin:0 auto 4px;border-radius:2px}
-#pdfx .pt,#pdfx .pt tbody td{background:#fff;color:#0f172a}
-#pdfx .pt td.crit{background:#fef2f2;color:#b91c1c}
-#pdfx .bd{display:inline-block;padding:0 5px;border-radius:3px;font-size:9px;font-weight:700;margin-left:4px}
-#pdfx .am{background:#fef3c7;color:#92400e}
-#pdfx .bl{background:#dbeafe;color:#1e40af}
-#pdfx .mu{color:#64748b;font-size:9.5px}
-#pdfx .sig{display:flex;gap:60px;margin-top:28px;break-inside:avoid}
-#pdfx .sg{width:220px;text-align:center}
-#pdfx .ln{border-bottom:1px solid #334155;height:30px;margin-bottom:4px}
+.pdfx{position:static;width:1030px;padding:0;-webkit-print-color-adjust:exact}
+.pdfx{color:#0f172a;background:#fff;font-size:10.5px;font-family:'Sarabun','Segoe UI',Tahoma,sans-serif}
+.pdfx .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px}
+.pdfx .rp-t{font-size:20px;font-weight:700;color:#1e3a8a}
+.pdfx .rp-s{font-size:13px;color:#475569}
+.pdfx .rp-r{font-size:10px;color:#64748b}
+.pdfx .kpi{display:flex;gap:8px;margin-bottom:8px}
+.pdfx .k{flex:1;border:1px solid #cbd5e1;border-left:3px solid #1e3a8a;border-radius:3px;padding:5px 10px}
+.pdfx .kv{font-size:18px;font-weight:700}
+.pdfx .kl{font-size:10px;color:#64748b}
+.pdfx .lg{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:10px;font-size:10px;color:#334155}
+.pdfx .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.pdfx .pt{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
+.pdfx .dr{break-inside:avoid;page-break-inside:avoid;margin-top:-1px}
+.pdfx .pthead{margin-top:-1px}
+.pdfx .pt th,.pdfx .pt td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;overflow:hidden}
+.pdfx .pt th{background:#1e3a8a;color:#fff;font-weight:600;border-color:#1e3a8a}
+.pdfx .pt td.ph{text-align:center;vertical-align:middle}
+.pdfx .pt img{max-width:100%!important;max-height:150px;height:auto;display:block;margin:0 auto 4px;border-radius:2px}
+.pdfx .pt,.pdfx .pt tbody td{background:#fff;color:#0f172a}
+.pdfx .pt td.crit{background:#fef2f2;color:#b91c1c}
+.pdfx .bd{display:inline-block;padding:0 5px;border-radius:3px;font-size:9px;font-weight:700;margin-left:4px}
+.pdfx .am{background:#fef3c7;color:#92400e}
+.pdfx .bl{background:#dbeafe;color:#1e40af}
+.pdfx .mu{color:#64748b;font-size:9.5px}
+.pdfx .sig{display:flex;gap:60px;margin-top:28px;break-inside:avoid}
+.pdfx .sg{width:220px;text-align:center}
+.pdfx .ln{border-bottom:1px solid #334155;height:30px;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -842,8 +842,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v40',APP_BUILD='2026-12-01';
+const APP_VER='v41',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v41','PDF iPhone: แก้หน้าว่าง (วาดทีละหน้า แทน canvas ใหญ่ก้อนเดียว)'],
   ['v40','PDF iPhone: แก้อักษรไทยซ้อนกัน'],
   ['v39','PDF: หน้าลายเซ็นมีแถววันสุดท้ายเสมอ, แถวไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า'],
   ['v38','iPhone: Export PDF เป็นไฟล์ตรง (ไม่เปิดหน้าแชร์) + หน้าแอปไม่ซูมออก'],
@@ -939,8 +940,6 @@ document.getElementById('pdfb').onclick=async()=>{
 // คอม = Print Preview / มือถือ-iPhone = สร้างไฟล์ PDF แล้วเปิดหน้าแชร์ทันที (ไม่มี preview)
 const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').matches||typeof window.print!=='function';
 
-/* แบ่งหน้าเอง: แถววันไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า, แถวสุดท้ายอยู่หน้าเดียวกับลายเซ็น
-   ความสูงหน้า = A4 แนวนอน ขอบ 8 มม. → 194 มม. บนกระดาษกว้าง 281 มม. (html2pdf วางเนื้อหากว้าง ~1062px) */
 /* แก้อักษรไทยซ้อน: html2canvas ตัดคำไทยเองไม่ตรงกับเบราว์เซอร์ (ไทยไม่มีเว้นวรรค)
    → อ่านจุดขึ้นบรรทัดจริงจากเบราว์เซอร์ แล้วแทรก <br> ให้ทุกบรรทัดเป็นข้อความแยกกัน */
 function fixWrap(x){
@@ -966,50 +965,59 @@ function fixWrap(x){
     }
   }
 }
-function paginate(x){
-  // ต้องตรงกับที่ html2pdf ตัดหน้า: floor(กว้าง canvas × 194/281) ÷ scale
-  const SC=1.6,PAGE_H=Math.floor(Math.floor(1062*SC)*194/281)/SC;
-  const head=x.querySelector('.pthead');
-  const top=el=>el.getBoundingClientRect().top-x.getBoundingClientRect().top;
-  let pageStart=0;
-  for(const el of [...x.children]){
-    const t=top(el),b=t+el.getBoundingClientRect().height;
-    if(b-pageStart<=PAGE_H||t<=pageStart+1)continue;
-    const sp=h('div',{class:'pgsp'});el.before(sp);
-    sp.style.height=Math.max(0,pageStart+PAGE_H-top(sp))+'px';
-    pageStart+=PAGE_H;
-    if(head&&(el.classList.contains('dr')||el.classList.contains('tail'))){const hc=head.cloneNode(true);hc.style.marginTop='2px';el.before(hc)}
-  }
-}
 async function pdfFile(box,fname){
-  toast('กำลังสร้างไฟล์ PDF… (อาจใช้เวลา 10–30 วินาที)');
-  if(!window.html2pdf)await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
-  // ต้องอยู่ในตำแหน่ง 0,0 (ซ่อนด้วย wrapper สูง 0) — ถ้าเลื่อนออกนอกจอ html2canvas จะได้หน้าว่าง
   // กรอบซ่อนขนาด 1px (overflow:hidden) กันไม่ให้รายงานกว้าง 1030px ดันหน้าจอ iPhone ให้ซูมออก
   const busy=h('div',{id:'pdfbusy'},'กำลังสร้าง PDF…');document.body.append(busy);
   const sx=scrollX,sy=scrollY;
   const wrap=document.createElement('div');wrap.id='pdfwrap';
-  const x=document.createElement('div');x.id='pdfx';wrap.append(x);
+  const x=document.createElement('div');x.className='pdfx';wrap.append(x);
   while(box.firstChild)x.append(box.firstChild);document.body.append(wrap);
   try{
+    if(!window.html2pdf)await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
     fixWrap(x);
-    paginate(x);
-    const blob=await html2pdf().set({
-      margin:[8,8,8,8],filename:fname+'.pdf',
-      image:{type:'jpeg',quality:0.85},
-      html2canvas:{scale:1.6,useCORS:true,backgroundColor:'#ffffff',windowWidth:1030},
-      jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},
-      pagebreak:{mode:['css']}
-    }).from(x).outputPdf('blob');
+    // แบ่งเป็นหน้า A4 แล้ววาดทีละหน้า — iPhone วาด canvas ใหญ่เกิน ~16 ล้านพิกเซลไม่ได้ (ได้หน้าว่าง)
+    const pages=splitPages(x);
+    const SC=1.6,opt={margin:0,image:{type:'jpeg',quality:0.85},html2canvas:{scale:SC,useCORS:true,backgroundColor:'#ffffff',windowWidth:1030},jsPDF:{unit:'mm',format:[272.52,188.1],orientation:'landscape'}}; // กว้าง 1030px = เท่ากับหน้ารายงาน
+    let pdf=null;
+    for(let i=0;i<pages.length;i++){
+      busy.textContent=`กำลังสร้าง PDF… หน้า ${i+1}/${pages.length}`;
+      const cv=await html2pdf().set(opt).from(pages[i]).toCanvas().get('canvas');
+      if(!pdf)pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'landscape'}}).from(h('div',{style:'width:4px;height:4px'})).toPdf().get('pdf'); // ได้ jsPDF A4 หน้าแรกว่าง
+      else pdf.addPage('a4','landscape');
+      const W=281,H=194;let w=W,hh=W*cv.height/cv.width;if(hh>H){hh=H;w=H*cv.width/cv.height}
+      pdf.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',8,8,w,hh);
+    }
+    const blob=pdf.output('blob');
     busy.remove();
     const file=new File([blob],fname+'.pdf',{type:'application/pdf'});
     // Export ตรงเป็นไฟล์ (iPhone: บันทึกลง Files → Downloads) ไม่เปิดหน้าแชร์
     const url=URL.createObjectURL(file);
     const a=h('a',{href:url,download:fname+'.pdf'});document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    toast('Export PDF แล้ว: '+fname+'.pdf (ดูในแอป Files → Downloads)');
+    toast(`Export PDF แล้ว: ${fname}.pdf (${pages.length} หน้า — ดูในแอป Files → Downloads)`);
   }finally{wrap.remove();busy.remove();box.textContent='';document.querySelectorAll('.html2pdf__overlay').forEach(e=>e.remove());scrollTo(sx,sy)}
+}
+/* แบ่งเนื้อหาเป็นหน้า: แถววันไม่ถูกตัด, หัวตารางซ้ำทุกหน้า, แถวสุดท้ายอยู่กับลายเซ็น (.tail)
+   พื้นที่หน้า A4 แนวนอนขอบ 8 มม. = 281×194 มม. → สูง 1030×194/281 px */
+function splitPages(x){
+  const PAGE_H=Math.floor(1030*194/281)-4;
+  const els=[...x.children];
+  const hOf=el=>{const cs=getComputedStyle(el);return el.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0)};
+  const hs=els.map(hOf);
+  const head=x.querySelector('.pthead'),headH=head?hOf(head):0;
+  const pages=[];let cur,used;
+  const np=()=>{cur=h('div',{class:'pdfx pg'});pages.push(cur);used=0};
+  np();
+  els.forEach((el,i)=>{
+    if(used>0&&used+hs[i]>PAGE_H){
+      np();
+      if(head&&(el.classList.contains('dr')||el.classList.contains('tail'))){cur.append(head.cloneNode(true));used+=headH}
+    }
+    cur.append(el);used+=hs[i];
+  });
+  x.textContent='';pages.forEach(p=>x.append(p));
+  return pages;
 }
 async function exportPdf(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
