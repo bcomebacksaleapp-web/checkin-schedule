@@ -123,6 +123,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
  .am{background:#fef3c7;color:#92400e}.bl{background:#dbeafe;color:#1e40af}
  .mu{color:#64748b;font-size:9.5px}
  .sig{display:flex;gap:60px;margin-top:28px;break-inside:avoid}
+ .tail{break-inside:avoid;page-break-inside:avoid}
  .sg{width:220px;text-align:center}.ln{border-bottom:1px solid #334155;height:30px;margin-bottom:4px}
 }
 #mdl{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
@@ -193,6 +194,7 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
 #pdfx .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
 #pdfx .pt{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
 #pdfx .dr{break-inside:avoid;page-break-inside:avoid;margin-top:-1px}
+#pdfx .pthead{margin-top:-1px}
 #pdfx .pt th,#pdfx .pt td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;overflow:hidden}
 #pdfx .pt th{background:#1e3a8a;color:#fff;font-weight:600;border-color:#1e3a8a}
 #pdfx .pt td.ph{text-align:center;vertical-align:middle}
@@ -840,8 +842,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v38',APP_BUILD='2026-12-01';
+const APP_VER='v39',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v39','PDF: หน้าลายเซ็นมีแถววันสุดท้ายเสมอ, แถวไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า'],
   ['v38','iPhone: Export PDF เป็นไฟล์ตรง (ไม่เปิดหน้าแชร์) + หน้าแอปไม่ซูมออก'],
   ['v37','PDF: คอม = Print Preview, iPhone = ไฟล์ PDF + แชร์ (แก้ PDF หน้าว่าง)'],
   ['v36','ซิงก์เร็วขึ้น: ข้ามวันที่ cloud ครบแล้ว + ส่งพร้อมกัน 3 วัน; PDF กลับเป็น Print Preview แบบเดิม'],
@@ -935,6 +938,23 @@ document.getElementById('pdfb').onclick=async()=>{
 // คอม = Print Preview / มือถือ-iPhone = สร้างไฟล์ PDF แล้วเปิดหน้าแชร์ทันที (ไม่มี preview)
 const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').matches||typeof window.print!=='function';
 
+/* แบ่งหน้าเอง: แถววันไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า, แถวสุดท้ายอยู่หน้าเดียวกับลายเซ็น
+   ความสูงหน้า = A4 แนวนอน ขอบ 8 มม. → 194 มม. บนกระดาษกว้าง 281 มม. (html2pdf วางเนื้อหากว้าง ~1062px) */
+function paginate(x){
+  // ต้องตรงกับที่ html2pdf ตัดหน้า: floor(กว้าง canvas × 194/281) ÷ scale
+  const SC=1.6,PAGE_H=Math.floor(Math.floor(1062*SC)*194/281)/SC;
+  const head=x.querySelector('.pthead');
+  const top=el=>el.getBoundingClientRect().top-x.getBoundingClientRect().top;
+  let pageStart=0;
+  for(const el of [...x.children]){
+    const t=top(el),b=t+el.getBoundingClientRect().height;
+    if(b-pageStart<=PAGE_H||t<=pageStart+1)continue;
+    const sp=h('div',{class:'pgsp'});el.before(sp);
+    sp.style.height=Math.max(0,pageStart+PAGE_H-top(sp))+'px';
+    pageStart+=PAGE_H;
+    if(head&&(el.classList.contains('dr')||el.classList.contains('tail'))){const hc=head.cloneNode(true);hc.style.marginTop='2px';el.before(hc)}
+  }
+}
 async function pdfFile(box,fname){
   toast('กำลังสร้างไฟล์ PDF… (อาจใช้เวลา 10–30 วินาที)');
   if(!window.html2pdf)await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
@@ -947,12 +967,13 @@ async function pdfFile(box,fname){
   while(box.firstChild)x.append(box.firstChild);document.body.append(wrap);
   try{
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
+    paginate(x);
     const blob=await html2pdf().set({
       margin:[8,8,8,8],filename:fname+'.pdf',
       image:{type:'jpeg',quality:0.85},
       html2canvas:{scale:1.6,useCORS:true,backgroundColor:'#ffffff',windowWidth:1030},
       jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},
-      pagebreak:{mode:['css','legacy'],avoid:['.dr','.kpi','.sig']}
+      pagebreak:{mode:['css']}
     }).from(x).outputPdf('blob');
     busy.remove();
     const file=new File([blob],fname+'.pdf',{type:'application/pdf'});
@@ -1000,8 +1021,11 @@ async function exportPdf(){
       h('div',{class:'rp-r'},`จัดทำเมื่อ ${now.getDate()} ${TH_S[now.getMonth()]} ${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())} น.`)),
     h('div',{class:'kpi'},...[['วันที่บันทึก',cnt],['วันฝนตก',rainDays],['เข้างานเกิน 08:30',lateN],['วันที่มีจุด Critical',crit]].map(([l,v])=>h('div',{class:'k'},h('div',{class:'kv'},String(v)),h('div',{class:'kl'},l)))),
     h('div',{class:'lg'},...Object.entries(STAT).map(([c,v])=>h('span',{},dot(c),`${v[1]} ${stCnt[c]||0} วัน — ${v[2]}`))),
-    h('table',{class:'pt'},cg(),h('thead',{},head)),body,
-    h('div',{class:'sig'},...['ผู้บันทึก','ผู้ตรวจสอบ'].map(t=>h('div',{class:'sg'},h('div',{class:'ln'}),t,h('div',{class:'mu'},'วันที่ ____ / ____ / ________')))));
+    h('table',{class:'pt pthead'},cg(),h('thead',{},head)),...body.children);
+  // หน้าลายเซ็นต้องมีอย่างน้อย 1 วันพร้อมรูป → ห่อแถวสุดท้ายกับลายเซ็นไว้ด้วยกัน (ห้ามแยกหน้า)
+  const sig=h('div',{class:'sig'},...['ผู้บันทึก','ผู้ตรวจสอบ'].map(t=>h('div',{class:'sg'},h('div',{class:'ln'}),t,h('div',{class:'mu'},'วันที่ ____ / ____ / ________'))));
+  const lastRow=[...box.querySelectorAll('.dr')].pop();
+  const tail=h('div',{class:'tail'});lastRow.replaceWith(tail);tail.append(lastRow,sig);
   const fname=`Check-in-${y}-${pad(m+1)}`;
   if(PDF_AS_FILE){await pdfFile(box,fname);return}
   const old=document.title;document.title=fname;
