@@ -167,6 +167,19 @@ input.tn,textarea,select.st{border-radius:6px}
 .wx .hint{background:#f59e0b1f;border-left:3px solid #f59e0b;border-radius:4px}
 .rt{border-radius:6px}
 
+/* ธีมที่ 3: Aqua Splash — Pantone 14-4812 TCX สีประจำปี 2027 (ฟ้าน้ำทะเล + น้ำเงินเข้ม) */
+:root[data-skin=aqua]{--bg:#e8f5f6;--card:#fff;--ink:#0b2a33;--mute:#557780;--line:#cde5e7;--acc:#0e7c86;--wk:#f1f9fa;--today:#fff5cf;--crit:#fef2f2;--critln:#fca5a5;--red:#b91c1c;--aqua:#86ccd3;--navy:#1c2260}
+@media (prefers-color-scheme:dark){:root[data-skin=aqua]{--bg:#06181c;--card:#0c242a;--ink:#e3f4f5;--mute:#8db3b9;--line:#1b3a41;--acc:#86ccd3;--wk:#0f2b31;--today:#3b3516;--crit:#2d1b1e;--critln:#7f3a3a;--red:#fca5a5}}
+[data-skin=aqua] header{background:var(--navy);border-bottom:3px solid var(--aqua);box-shadow:none}
+[data-skin=aqua] header button,[data-skin=aqua] header .btn{background:#86ccd31f;border-color:#86ccd359;color:#fff}
+[data-skin=aqua] header button:hover,[data-skin=aqua] header .btn:hover{background:#86ccd338;border-color:var(--aqua)}
+[data-skin=aqua] header button.pri,[data-skin=aqua] header .btn.pri{background:var(--aqua);border-color:var(--aqua);color:var(--navy);font-weight:600}
+[data-skin=aqua] header button.pri:hover{background:#a3dbe0}
+[data-skin=aqua] th.mband,[data-skin=aqua] th.mband.alt{background:#0e7c86;color:#fff}
+[data-skin=aqua] th.d .rn{color:#0e7c86}
+[data-skin=aqua] #sum h2{border-left-color:var(--aqua)}
+[data-skin=aqua] #prog .pb{background:var(--aqua)!important}
+
 /* ขนาดตัวอักษร (ตั้งค่า → ขนาดตัวอักษร) — ค่าเริ่มต้น "ปกติ": คอม 13px / มือถือ 16px กันหน้าจอซูมเองตอนพิมพ์ */
 :root{--tnfs:13px;--capfs:10px}
 @media (max-width:600px),(pointer:coarse){:root{--tnfs:16px}}
@@ -838,13 +851,14 @@ function applySkin(){
   let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
   document.getElementById('pro').disabled=(v==='classic');
   document.documentElement.dataset.skin=v;
-  document.getElementById('skinb').textContent=v==='classic'?'ธีม: ขาว (เดิม)':'ธีม: มืออาชีพ';
-  const t=document.querySelector('meta[name=theme-color]');if(t)t.content=v==='classic'?'#0b6cc0':'#0f172a';
+  document.getElementById('skinb').textContent={classic:'ธีม: ขาว (เดิม)',aqua:'ธีม: Aqua Splash'}[v]||'ธีม: มืออาชีพ';
+  const t=document.querySelector('meta[name=theme-color]');if(t)t.content={classic:'#0b6cc0',aqua:'#1c2260'}[v]||'#0f172a';
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v45',APP_BUILD='2026-12-01';
+const APP_VER='v46',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v46','ธีมที่ 3: Aqua Splash (Pantone สีประจำปี 2027)'],
   ['v45','PDF iPhone: จัดหน้าละ 2–3 วัน (วาดทีละวันแล้วจัดหน้าตามขนาดจริง)'],
   ['v44','PDF iPhone: ไม่ย่อหน้า (เต็มความกว้างเสมอ), ตัดคำไทยด้วย Intl.Segmenter'],
   ['v43','PDF: มีแค่วันเดียว รวมเป็นหน้าเดียวพร้อมลายเซ็น'],
@@ -910,7 +924,8 @@ document.getElementById('setb').onclick=()=>{
 };
 document.getElementById('skinb').onclick=()=>{
   let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
-  try{localStorage.setItem('skin',v==='classic'?'pro':'classic')}catch(e){}
+  // วนธีม: มืออาชีพ → Aqua Splash → ขาว (เดิม) → มืออาชีพ
+  try{localStorage.setItem('skin',{pro:'aqua',aqua:'classic',classic:'pro'}[v]||'pro')}catch(e){}
   applySkin();
 };
 applySkin();
