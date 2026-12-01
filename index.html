@@ -177,10 +177,11 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
 .cap{font-size:var(--capfs)!important}
 
 /* สำเนาสไตล์รายงานสำหรับสร้าง PDF บนมือถือ (html2pdf) */
-#pdfwrap{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;opacity:0}
+#pdfwrap{position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:89;background:#fff}
 #pdfwrap>.pdfx{position:absolute;left:0;top:0}
+#pdfwrap .pg{position:absolute;left:0;top:0}
 #pdfbusy{position:fixed;inset:0;z-index:90;background:#0f172acc;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;text-align:center;padding:24px}
-.pdfx{position:static;width:1030px;padding:0;-webkit-print-color-adjust:exact}
+.pdfx{position:static;width:1030px;padding:0;-webkit-print-color-adjust:exact;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .pdfx{color:#0f172a;background:#fff;font-size:10.5px;font-family:'Sarabun','Segoe UI',Tahoma,sans-serif}
 .pdfx .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px}
 .pdfx .rp-t{font-size:20px;font-weight:700;color:#1e3a8a}
@@ -842,8 +843,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v41',APP_BUILD='2026-12-01';
+const APP_VER='v42',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v42','PDF iPhone: แก้หน้าถูกย่อ/ตารางแคบ (วาดด้วย html2canvas ตรงขนาด 1030px)'],
   ['v41','PDF iPhone: แก้หน้าว่าง (วาดทีละหน้า แทน canvas ใหญ่ก้อนเดียว)'],
   ['v40','PDF iPhone: แก้อักษรไทยซ้อนกัน'],
   ['v39','PDF: หน้าลายเซ็นมีแถววันสุดท้ายเสมอ, แถวไม่ถูกตัดกลางหน้า, หัวตารางซ้ำทุกหน้า'],
@@ -966,25 +968,28 @@ function fixWrap(x){
   }
 }
 async function pdfFile(box,fname){
-  // กรอบซ่อนขนาด 1px (overflow:hidden) กันไม่ให้รายงานกว้าง 1030px ดันหน้าจอ iPhone ให้ซูมออก
+  // วาดในกรอบ fixed ขนาดเท่าจอ + overflow:hidden (ไม่ดันหน้าจอให้ซูมออก) ใต้จอทึบ "กำลังสร้าง PDF"
   const busy=h('div',{id:'pdfbusy'},'กำลังสร้าง PDF…');document.body.append(busy);
   const sx=scrollX,sy=scrollY;
   const wrap=document.createElement('div');wrap.id='pdfwrap';
   const x=document.createElement('div');x.className='pdfx';wrap.append(x);
   while(box.firstChild)x.append(box.firstChild);document.body.append(wrap);
   try{
-    if(!window.html2pdf)await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
+    if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
     fixWrap(x);
     // แบ่งเป็นหน้า A4 แล้ววาดทีละหน้า — iPhone วาด canvas ใหญ่เกิน ~16 ล้านพิกเซลไม่ได้ (ได้หน้าว่าง)
     const pages=splitPages(x);
-    const SC=1.6,opt={margin:0,image:{type:'jpeg',quality:0.85},html2canvas:{scale:SC,useCORS:true,backgroundColor:'#ffffff',windowWidth:1030},jsPDF:{unit:'mm',format:[272.52,188.1],orientation:'landscape'}}; // กว้าง 1030px = เท่ากับหน้ารายงาน
-    let pdf=null;
+    scrollTo(0,0); // html2canvas บน iOS เลื่อนภาพตามตำแหน่ง scroll
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'});
     for(let i=0;i<pages.length;i++){
       busy.textContent=`กำลังสร้าง PDF… หน้า ${i+1}/${pages.length}`;
-      const cv=await html2pdf().set(opt).from(pages[i]).toCanvas().get('canvas');
-      if(!pdf)pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'landscape'}}).from(h('div',{style:'width:4px;height:4px'})).toPdf().get('pdf'); // ได้ jsPDF A4 หน้าแรกว่าง
-      else pdf.addPage('a4','landscape');
+      pages.forEach((p,k)=>p.style.display=k===i?'block':'none');
+      const pg=pages[i];
+      const cv=await html2canvas(pg,{scale:1.6,backgroundColor:'#ffffff',useCORS:true,logging:false,
+        width:1030,height:Math.ceil(pg.scrollHeight),windowWidth:1030,windowHeight:Math.max(800,Math.ceil(pg.scrollHeight)),scrollX:0,scrollY:0,x:0,y:0});
+      if(i)pdf.addPage('a4','landscape');
       const W=281,H=194;let w=W,hh=W*cv.height/cv.width;if(hh>H){hh=H;w=H*cv.width/cv.height}
       pdf.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',8,8,w,hh);
     }
@@ -996,7 +1001,7 @@ async function pdfFile(box,fname){
     const a=h('a',{href:url,download:fname+'.pdf'});document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
     toast(`Export PDF แล้ว: ${fname}.pdf (${pages.length} หน้า — ดูในแอป Files → Downloads)`);
-  }finally{wrap.remove();busy.remove();box.textContent='';document.querySelectorAll('.html2pdf__overlay').forEach(e=>e.remove());scrollTo(sx,sy)}
+  }finally{wrap.remove();busy.remove();box.textContent='';scrollTo(sx,sy)}
 }
 /* แบ่งเนื้อหาเป็นหน้า: แถววันไม่ถูกตัด, หัวตารางซ้ำทุกหน้า, แถวสุดท้ายอยู่กับลายเซ็น (.tail)
    พื้นที่หน้า A4 แนวนอนขอบ 8 มม. = 281×194 มม. → สูง 1030×194/281 px */
