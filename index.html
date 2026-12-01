@@ -176,7 +176,8 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
 .cap{font-size:var(--capfs)!important}
 
 /* สำเนาสไตล์รายงานสำหรับสร้าง PDF บนมือถือ (html2pdf) */
-#pdfx{position:absolute;left:-20000px;top:0;width:1030px;padding:0;-webkit-print-color-adjust:exact}
+#pdfwrap{position:fixed;left:0;top:0;width:1030px;height:0;overflow:hidden;pointer-events:none}
+#pdfx{position:static;width:1030px;padding:0;-webkit-print-color-adjust:exact}
 #pdfx{color:#0f172a;background:#fff;font-size:10.5px;font-family:'Sarabun','Segoe UI',Tahoma,sans-serif}
 #pdfx .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px}
 #pdfx .rp-t{font-size:20px;font-weight:700;color:#1e3a8a}
@@ -837,8 +838,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v36',APP_BUILD='2026-12-01';
+const APP_VER='v37',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v37','PDF: คอม = Print Preview, iPhone = ไฟล์ PDF + แชร์ (แก้ PDF หน้าว่าง)'],
   ['v36','ซิงก์เร็วขึ้น: ข้ามวันที่ cloud ครบแล้ว + ส่งพร้อมกัน 3 วัน; PDF กลับเป็น Print Preview แบบเดิม'],
   ['v35','ติ้ก Sync เฉพาะเดือนปัจจุบัน + ปุ่มสำรองทีละเดือน'],
   ['v34','เพิ่มหน้า About app'],
@@ -927,13 +929,16 @@ document.getElementById('pdfb').onclick=async()=>{
   finally{b.disabled=false}
 };
 // iPhone/iPad ไอคอน Home Screen และมือถือ สั่ง window.print() ไม่ได้/ไม่เสถียร → สร้างไฟล์ PDF เองแล้วแชร์
-const PDF_AS_FILE=typeof window.print!=='function'; // ทุกเครื่องใช้หน้า Print Preview แบบเดิม
+// คอม = Print Preview / มือถือ-iPhone = สร้างไฟล์ PDF แล้วเปิดหน้าแชร์ทันที (ไม่มี preview)
+const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').matches||typeof window.print!=='function';
 
 async function pdfFile(box,fname){
   toast('กำลังสร้างไฟล์ PDF… (อาจใช้เวลา 10–30 วินาที)');
   if(!window.html2pdf)await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
-  const x=document.createElement('div');x.id='pdfx';
-  while(box.firstChild)x.append(box.firstChild);document.body.append(x);
+  // ต้องอยู่ในตำแหน่ง 0,0 (ซ่อนด้วย wrapper สูง 0) — ถ้าเลื่อนออกนอกจอ html2canvas จะได้หน้าว่าง
+  const wrap=document.createElement('div');wrap.id='pdfwrap';
+  const x=document.createElement('div');x.id='pdfx';wrap.append(x);
+  while(box.firstChild)x.append(box.firstChild);document.body.append(wrap);
   try{
     await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
     const blob=await html2pdf().set({
@@ -950,7 +955,7 @@ async function pdfFile(box,fname){
       const a=h('a',{href:URL.createObjectURL(file),download:fname+'.pdf'});document.body.append(a);a.click();a.remove();
     }
     toast('สร้าง PDF แล้ว');
-  }finally{x.remove();box.textContent=''}
+  }finally{wrap.remove();box.textContent=''}
 }
 async function exportPdf(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
