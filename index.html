@@ -49,7 +49,8 @@ td.d>div{padding:6px}
 .photo.has{border:none;cursor:zoom-in}
 .photo.drag{outline:2px solid var(--acc)}
 .photo img{width:100%;height:100%;object-fit:cover;display:block}
-.cap{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;color:#fff;font-size:12px;background:linear-gradient(transparent,#000a)}
+.cap{position:absolute;left:0;right:0;bottom:0;max-height:30%;overflow:hidden;padding:8px 6px 3px;color:#fff;font-size:10px;line-height:1.25;background:linear-gradient(transparent,#0009 40%);text-shadow:0 1px 2px #000}
+.cap div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tools{position:absolute;top:4px;right:4px;display:flex;gap:4px}
 .tools button{padding:2px 8px;font-size:12px;background:#000a;color:#fff;border:none}
 .map{height:200px;border-radius:8px;overflow:hidden;border:1px solid var(--line);position:relative;background:#0001}
@@ -74,7 +75,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #sum li{margin:4px 0}
 #lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
 #lb img{max-width:96vw;max-height:92vh}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:60;max-width:90vw}
+#toast{white-space:pre-line;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:60;max-width:90vw}
 .rt{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px}
 .rt input{width:22px;height:22px;accent-color:#2563eb}
 .rt.on{background:#2563eb22;border-color:#2563eb}
@@ -164,6 +165,44 @@ input.tn,textarea,select.st{border-radius:6px}
 .wxg span:nth-child(odd){color:var(--mute)}
 .wx .hint{background:#f59e0b1f;border-left:3px solid #f59e0b;border-radius:4px}
 .rt{border-radius:6px}
+
+/* ขนาดตัวอักษร (ตั้งค่า → ขนาดตัวอักษร) — ค่าเริ่มต้น "ปกติ": คอม 13px / มือถือ 16px กันหน้าจอซูมเองตอนพิมพ์ */
+:root{--tnfs:13px;--capfs:10px}
+@media (max-width:600px),(pointer:coarse){:root{--tnfs:16px}}
+:root[data-fs=s]{--tnfs:11px;--capfs:9px}
+:root[data-fs=l]{--tnfs:16px;--capfs:12px}
+:root[data-fs=xl]{--tnfs:18px;--capfs:14px}
+input.tn,.wrap textarea{font-size:var(--tnfs)!important}
+.cap{font-size:var(--capfs)!important}
+
+/* สำเนาสไตล์รายงานสำหรับสร้าง PDF บนมือถือ (html2pdf) */
+#pdfx{position:absolute;left:-20000px;top:0;width:1030px;padding:0;-webkit-print-color-adjust:exact}
+#pdfx{color:#0f172a;background:#fff;font-size:10.5px;font-family:'Sarabun','Segoe UI',Tahoma,sans-serif}
+#pdfx .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px}
+#pdfx .rp-t{font-size:20px;font-weight:700;color:#1e3a8a}
+#pdfx .rp-s{font-size:13px;color:#475569}
+#pdfx .rp-r{font-size:10px;color:#64748b}
+#pdfx .kpi{display:flex;gap:8px;margin-bottom:8px}
+#pdfx .k{flex:1;border:1px solid #cbd5e1;border-left:3px solid #1e3a8a;border-radius:3px;padding:5px 10px}
+#pdfx .kv{font-size:18px;font-weight:700}
+#pdfx .kl{font-size:10px;color:#64748b}
+#pdfx .lg{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:10px;font-size:10px;color:#334155}
+#pdfx .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+#pdfx .pt{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
+#pdfx .dr{break-inside:avoid;page-break-inside:avoid;margin-top:-1px}
+#pdfx .pt th,#pdfx .pt td{border:1px solid #cbd5e1;padding:5px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;overflow:hidden}
+#pdfx .pt th{background:#1e3a8a;color:#fff;font-weight:600;border-color:#1e3a8a}
+#pdfx .pt td.ph{text-align:center;vertical-align:middle}
+#pdfx .pt img{max-width:100%!important;max-height:150px;height:auto;display:block;margin:0 auto 4px;border-radius:2px}
+#pdfx .pt,#pdfx .pt tbody td{background:#fff;color:#0f172a}
+#pdfx .pt td.crit{background:#fef2f2;color:#b91c1c}
+#pdfx .bd{display:inline-block;padding:0 5px;border-radius:3px;font-size:9px;font-weight:700;margin-left:4px}
+#pdfx .am{background:#fef3c7;color:#92400e}
+#pdfx .bl{background:#dbeafe;color:#1e40af}
+#pdfx .mu{color:#64748b;font-size:9.5px}
+#pdfx .sig{display:flex;gap:60px;margin-top:28px;break-inside:avoid}
+#pdfx .sg{width:220px;text-align:center}
+#pdfx .ln{border-bottom:1px solid #334155;height:30px;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -180,6 +219,7 @@ input.tn,textarea,select.st{border-radius:6px}
   <button id="facb">โรงงาน</button>
   <button id="syncb">ตั้งค่าซิงก์</button>
   <button id="exp">สำรองข้อมูล</button>
+  <button id="setb">ตั้งค่า</button>
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
   </div>
 </header>
@@ -225,7 +265,7 @@ let view=new Date(); view.setDate(1);
 const pad=n=>String(n).padStart(2,'0');
 const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 const todayKey=()=>{const t=new Date();return key(t.getFullYear(),t.getMonth(),t.getDate())};
-function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4000)}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',/ไม่สำเร็จ|ผิดพลาด/.test(t)?8000:4000)}
 function h(tag,a={},...k){const e=document.createElement(tag);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
 async function save(rec){rec.updatedAt=Date.now();days[rec.date]=rec;await tx('days','readwrite',s=>s.put(rec));if(pushRemote)pushRemote(rec)}
 
@@ -277,7 +317,7 @@ async function getWeather(date,lat,lng){
   const urls=age<=85?[`https://api.open-meteo.com/v1/forecast?${q}`,`https://archive-api.open-meteo.com/v1/archive?${q}`]
                     :[`https://archive-api.open-meteo.com/v1/archive?${q}`];
   for(const u of urls){
-    try{const j=await (await fetch(u)).json();const d=j.daily;
+    try{const ac=new AbortController(),tt=setTimeout(()=>ac.abort(),8000);const j=await (await fetch(u,{signal:ac.signal})).json();clearTimeout(tt);const d=j.daily;
       if(d&&d.time&&d.time[0]&&d.weather_code[0]!=null){
         const data={code:d.weather_code[0],tmax:d.temperature_2m_max[0],tmin:d.temperature_2m_min[0],rain:d.precipitation_sum[0],wind:d.wind_speed_10m_max[0]};
         await putCache({key:`w:${date}:${lat.toFixed(3)},${lng.toFixed(3)}`,type:'wx',date,lat,lng,data});
@@ -331,6 +371,7 @@ async function handleFile(file,dateKey){
   const old=days[date]||{date};
   const lat=typeof ex.latitude==='number'?ex.latitude:null, lng=typeof ex.longitude==='number'?ex.longitude:null;
   const rec={...old,date,photo:await shrink(file),takenAt:taken.getTime(),timeSrc:dt?'exif':'file',lat,lng,place:null};
+  delete rec.photoSig;
   delete rec.factory;autoFac(rec);
   await save(rec);
   if(dateKey&&tk!==dateKey&&dt)toast(`รูปนี้ถ่ายวันที่ ${tk} แต่บันทึกลงช่อง ${dateKey} ตามที่เลือก`);
@@ -391,11 +432,11 @@ function render(){
       const tm=r.takenAt?new Date(r.takenAt):null;
       const cap=tm?`${tm.getDate()} ${TH_S[tm.getMonth()]} ${tm.getFullYear()} · ${pad(tm.getHours())}:${pad(tm.getMinutes())}${r.timeSrc==='file'?' (จากไฟล์)':''}${late?' · เกิน 08:30':''}`:'';
       ph.append(h('img',{src:r.photo,alt:k}),
-        h('div',{class:'cap'},cap,h('br'),r.factory?h('b',{},r.factory):null,r.factory?h('br'):null,r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด')),
+        h('div',{class:'cap'},h('div',{},cap),r.factory?h('div',{},h('b',{},r.factory)):null,h('div',{},r.place?r.place.split(',').slice(0,3).join(','):(r.lat!=null?`${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`:'ไม่มีพิกัด'))),
         h('div',{class:'tools'},
           h('button',{title:'เปลี่ยนรูป',onclick:e=>{e.stopPropagation();pickFor(k)}},'เปลี่ยน'),
           h('button',{title:'ลบรูป',onclick:async e=>{e.stopPropagation();if(!confirm('ลบรูปวันที่ '+k+'?'))return;
-            const x=days[k];delete x.photo;delete x.takenAt;delete x.lat;delete x.lng;delete x.place;await save(x);render()}},'ลบ')));
+            const x=days[k];delete x.photo;delete x.photoSig;delete x.takenAt;delete x.lat;delete x.lng;delete x.place;await save(x);render()}},'ลบ')));
       ph.onclick=()=>{const lb=document.getElementById('lb');lb.textContent='';lb.append(h('img',{src:r.photo,alt:k}));lb.style.display='flex'};
     }else{
       ph.append(h('div',{},'＋ อัพรูป',h('br'),h('span',{class:'tag'},'คลิก หรือลากไฟล์มาวาง')));
@@ -477,40 +518,175 @@ async function fbLoad(cfg){
   firebase.initializeApp(cfg);
 }
 const sync={ok:0,err:'',last:null,pending:0};
-function updSync(){setSyncLabel(sync.err?'ซิงก์: ผิดพลาด':(sync.pending?'ซิงก์: กำลังส่ง…':'ซิงก์: เปิด'))}
+function updSync(){const p=sync.prog;
+  setSyncLabel(p?`ซิงก์: ${Math.round(p.done/p.total*100)}%`:sync.err?'ซิงก์: Sick':(sync.pending?'ซิงก์: กำลังส่ง…':'ซิงก์: Working'))}
+/* แถบความคืบหน้า Loading % (แสดงค้างจนกว่างานจะเสร็จ) */
+function showProg(label,done,total){
+  let e=document.getElementById('prog');
+  if(!e){e=h('div',{id:'prog',style:'position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#0f172aee;color:#fff;padding:10px 14px;border-radius:10px;width:min(340px,90vw);font-size:13px;box-shadow:0 4px 16px #0005'},
+    h('div',{class:'pt1'}),h('div',{style:'height:6px;background:#334155;border-radius:3px;margin-top:6px;overflow:hidden'},h('div',{class:'pb',style:'height:100%;width:0;background:#22c55e;transition:width .25s'})));document.body.append(e)}
+  const pc=total?Math.round(done/total*100):0;
+  e.querySelector('.pt1').textContent=`${label} ${pc}% (${done}/${total})`;
+  e.querySelector('.pb').style.width=pc+'%';
+  sync.prog=total?{done,total}:null;updSync();
+}
+function hideProg(){const e=document.getElementById('prog');if(e)e.remove();sync.prog=null;updSync()}
+/* รูปเก็บแยกที่ users/{uid}/photos/{date} — เอกสารวันเก็บแค่ photoSig */
+const PHOTO_MAX=900000, WRITE_TIMEOUT=60000;
+const sigOf=p=>p.length+':'+p.slice(-48);
+const upMap=()=>{try{return JSON.parse(localStorage.getItem('fbPhotoUp')||'{}')}catch(e){return{}}};
+const setUp=(d,v)=>{const m=upMap();if(v)m[d]=v;else delete m[d];localStorage.setItem('fbPhotoUp',JSON.stringify(m))};
+async function compressForSync(dataUrl){
+  if(dataUrl.length<=PHOTO_MAX*0.6)return dataUrl;
+  const bmp=await createImageBitmap(await (await fetch(dataUrl)).blob());
+  let side=1280;
+  while(side>=480){
+    const s=Math.min(1,side/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    for(let q=0.7;q>=0.29;q-=0.1){const out=c.toDataURL('image/jpeg',q);if(out.length<=PHOTO_MAX)return out}
+    side=Math.round(side*0.75);
+  }
+  throw {code:'photo-too-large',message:'ย่อรูปแล้วยังเกิน 900KB'};
+}
+const withTimeout=pr=>Promise.race([pr,new Promise((_,j)=>setTimeout(()=>j({code:'timeout',message:'ไม่ตอบกลับภายใน '+WRITE_TIMEOUT/1000+' วินาที'}),WRITE_TIMEOUT))]);
+let fbPhotos=null;
+async function pullPhoto(date,sig){
+  try{
+    const snap=await fbPhotos.doc(date).get();
+    const r=days[date];if(!r||r.photoSig!==sig)return;
+    if(snap.exists&&snap.data().photo){r.photo=snap.data().photo;setUp(date,sig);await tx('days','readwrite',s=>s.put(r));laterRender()}
+  }catch(e){console.warn('pullPhoto',date,e)}
+}
 function startSync(user){
   sync.err='';sync.pending=0;updSync();
   const db=firebase.firestore();
-  fbCol=db.collection('users').doc(user.uid).collection('days');
-  pushRemote=async rec=>{
+  const base=db.collection('users').doc(user.uid);
+  fbCol=base.collection('days');fbPhotos=base.collection('photos');
+  // คืนค่า null ถ้าสำเร็จ หรือข้อความ error ถ้าไม่สำเร็จ
+  pushRemote=async(rec,opt={})=>{
     sync.pending++;updSync();
     try{
       const d=JSON.parse(JSON.stringify(rec)); // ตัดค่า undefined ที่ Firestore ไม่รับ
-      if(JSON.stringify(d).length>950000){delete d.photo;toast('รูปใหญ่เกินไปสำหรับซิงก์ (ซิงก์เฉพาะข้อความ)')}
-      await Promise.race([fbCol.doc(rec.date).set(d),new Promise((_,j)=>setTimeout(()=>j({code:'timeout'}),12000))]);
+      delete d.photo;
+      if(rec.photo){
+        if(!rec.photoSig){rec.photoSig=sigOf(rec.photo);await tx('days','readwrite',s=>s.put(rec))}
+        d.photoSig=rec.photoSig;
+        if(opt.force||upMap()[rec.date]!==rec.photoSig){
+          const ph=await compressForSync(rec.photo);
+          await withTimeout(fbPhotos.doc(rec.date).set({date:rec.date,photo:ph,sig:rec.photoSig,updatedAt:Date.now()}));
+          setUp(rec.date,rec.photoSig);
+        }
+      }else if(rec.photoSig){
+        // มีรูปบน cloud แต่เครื่องนี้ยังโหลดไม่เสร็จ → ไม่แตะรูป
+      }else{
+        delete d.photoSig;
+        if(upMap()[rec.date]||opt.force){await withTimeout(fbPhotos.doc(rec.date).delete());setUp(rec.date,null)}
+      }
+      await withTimeout(fbCol.doc(rec.date).set(d)); // set ทั้งเอกสาร = ล้างฟิลด์ photo แบบเก่าทิ้งด้วย
       sync.ok++;sync.last=Date.now();sync.err='';
-    }catch(e){sync.err=fbMsg(e);toast('ซิงก์ไม่สำเร็จ: '+sync.err)}
-    finally{sync.pending--;updSync()}
+      return null;
+    }catch(e){
+      const m=fbMsg(e);sync.err=rec.date+': '+m;
+      if(!opt.quiet)toast('ซิงก์ไม่สำเร็จ '+rec.date+': '+m);
+      return m;
+    }finally{sync.pending--;updSync()}
   };
   if(unsub)unsub();
   let first=true,gotServer=false;
-  setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=FB_ERR.timeout;updSync();toast(sync.err)}},12000);
+  setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=fbMsg({code:'timeout',message:'โหลดข้อมูลจาก cloud ไม่ได้ภายใน 20 วินาที'});updSync();toast(sync.err)}},20000);
   unsub=fbCol.onSnapshot({includeMetadataChanges:true},async snap=>{
-    if(!snap.metadata.fromCache){gotServer=true;sync.last=Date.now();if(sync.err===FB_ERR.timeout)sync.err='';updSync()}
+    if(!snap.metadata.fromCache){gotServer=true;sync.last=Date.now();updSync()}
     let changed=false;
     for(const ch of snap.docChanges()){
+      if(ch.type==='removed')continue;
       const d=ch.doc.data(),l=days[d.date];
-      if(!l||(d.updatedAt||0)>(l.updatedAt||0)){days[d.date]=d;await tx('days','readwrite',s=>s.put(d));changed=true}
-      else if((l.updatedAt||0)>(d.updatedAt||0)&&!snap.metadata.fromCache)pushRemote(l);
+      if(!l||(d.updatedAt||0)>(l.updatedAt||0)){
+        const m={...d};
+        if(d.photo){m.photoSig=d.photoSig||sigOf(d.photo)}            // เอกสารแบบเก่าที่มีรูปติดมา
+        else if(d.photoSig){
+          if(l&&l.photo&&l.photoSig===d.photoSig)m.photo=l.photo;     // รูปเดิม ไม่ต้องโหลดซ้ำ
+          else pullPhoto(d.date,d.photoSig);                           // รูปใหม่ → โหลดเฉพาะวันนั้น
+        }
+        days[d.date]=m;await tx('days','readwrite',s=>s.put(m));changed=true;
+      }
+      else if((l.updatedAt||0)>(d.updatedAt||0)&&!snap.metadata.fromCache)pushRemote(l,{quiet:true});
     }
     if(first&&!snap.metadata.fromCache){ // ส่งข้อมูลในเครื่องที่ฝั่ง cloud ยังไม่มีขึ้นไป
-      first=false;
+      first=false;toast('เชื่อมต่อ cloud แล้ว');
       const have=new Set(snap.docs.map(x=>x.id));
-      for(const l of Object.values(days))if(!have.has(l.date))pushRemote(l);
-      toast('เชื่อมต่อ cloud แล้ว');
+      const miss=Object.values(days).filter(l=>!have.has(l.date));
+      if(miss.length)pushMany(miss,{quiet:true});
     }
     if(changed)seedFacs().then(laterRender);
   },e=>{sync.err=fbMsg(e);updSync();toast('ซิงก์ผิดพลาด: '+sync.err)});
+}
+/* ส่งทีละวัน วันไหนพลาดข้ามไป แล้วสรุปท้าย */
+async function pushMany(list,opt={}){
+  const fails=[];let n=0;
+  list=[...list].sort((a,b)=>a.date.localeCompare(b.date));
+  showProg('Loading',0,list.length);
+  try{
+    for(const r of list){
+      const err=await pushRemote(r,{...opt,quiet:true});
+      if(err)fails.push([r.date,err]);
+      n++;showProg(`Loading · ${r.date}`,n,list.length);
+    }
+  }finally{hideProg()}
+  sync.err=fails.length?`ส่งไม่สำเร็จ ${fails.length} วัน`:'';updSync();
+  if(fails.length||!opt.quiet)showSummary(list.length,fails);
+  return fails;
+}
+function showSummary(total,fails){
+  const m=h('div',{id:'mdl'});
+  m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(420px,100%);max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px'},
+    h('b',{},fails.length?`ส่งสำเร็จ ${total-fails.length}/${total} วัน`:`ส่งครบ ${total} วันแล้ว`),
+    ...fails.map(([d,e])=>h('div',{style:'color:#dc2626;font-size:13px;white-space:pre-line;border-top:1px solid var(--line);padding-top:6px'},d+'\n'+e)),
+    h('button',{onclick:()=>m.remove()},'ปิด')));
+  document.body.append(m);
+}
+/* รายการที่สำรองบน cloud: อ่านเฉพาะเอกสารวัน (เล็ก) ไม่โหลดรูป
+   รูปนับจาก photoSig ในเอกสารวัน ซึ่งเขียนหลังอัปรูปสำเร็จเท่านั้น */
+async function cloudReport(){
+  toast('กำลังโหลดรายการจาก cloud…');
+  let snap;
+  try{snap=await withTimeout(fbCol.get({source:'server'}))}
+  catch(e){toast('โหลดรายการไม่ได้: '+fbMsg(e));return}
+  const cloud={};snap.docs.forEach(x=>{cloud[x.id]=x.data()});
+  const hasPh=d=>!!(d&&(d.photoSig||d.photo));
+  const local=Object.values(days);
+  const all=[...new Set([...Object.keys(cloud),...local.map(r=>r.date)])].sort().reverse();
+  const missing=local.filter(r=>!cloud[r.date]||(r.photo&&!hasPh(cloud[r.date]))||((r.updatedAt||0)>(cloud[r.date].updatedAt||0)));
+  const cPh=Object.values(cloud).filter(hasPh).length, lPh=local.filter(r=>r.photo).length;
+  const ST={g:'🟢',y:'🟡',r:'🔴'};
+  const row=k=>{
+    const c=cloud[k],l=days[k];
+    let st,col;
+    if(!c){st='ยังไม่ขึ้น cloud';col='#dc2626'}
+    else if(l&&l.photo&&!hasPh(c)){st='ข้อมูลขึ้นแล้ว / รูปยังไม่ขึ้น';col='#d97706'}
+    else if(l&&(l.updatedAt||0)>(c.updatedAt||0)){st='มีแก้ไขใหม่ ยังไม่ส่ง';col='#d97706'}
+    else{st=hasPh(c)?'ข้อมูล + รูป ✓':'ข้อมูล ✓ (ไม่มีรูป)';col='#16a34a'}
+    const d=c||l||{},note=(d.note||'').trim();
+    return h('div',{style:'border-top:1px solid var(--line);padding:6px 0;font-size:13px;line-height:1.4'},
+      h('div',{style:'display:flex;justify-content:space-between;gap:8px'},
+        h('b',{},k+' '+(ST[d.status]||'')),h('span',{style:'color:'+col+';text-align:right'},st)),
+      (d.factory||d.place)?h('div',{style:'color:var(--mute)'},d.factory||d.place):null,
+      note?h('div',{style:'color:var(--mute)'},note.length>60?note.slice(0,60)+'…':note):null);
+  };
+  const m=h('div',{id:'mdl'});
+  m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(440px,100%);max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:8px'},
+    h('b',{},'รายการที่สำรองบน cloud'),
+    h('div',{style:'display:grid;grid-template-columns:1fr auto auto;gap:4px 12px;font-size:14px'},
+      h('span',{},''),h('b',{},'cloud'),h('b',{},'เครื่องนี้'),
+      h('span',{},'วันที่มีข้อมูล'),h('span',{},String(Object.keys(cloud).length)),h('span',{},String(local.length)),
+      h('span',{},'รูป'),h('span',{},String(cPh)),h('span',{},String(lPh))),
+    missing.length
+      ?h('div',{style:'color:#d97706;font-size:13px'},`ยังไม่ครบ ${missing.length} วัน`)
+      :h('div',{style:'color:#16a34a;font-size:13px'},'สำรองครบทุกวันแล้ว'),
+    missing.length?h('button',{class:'pri',onclick:async()=>{m.remove();await pushMany(missing,{force:true})}},`ส่งเฉพาะที่ขาด (${missing.length} วัน)`):null,
+    ...all.map(row),
+    h('button',{onclick:()=>m.remove()},'ปิด')));
+  document.body.append(m);
 }
 function syncDialog(){
   const m=h('div',{id:'mdl'});
@@ -520,12 +696,9 @@ function syncDialog(){
     h('div',{},'บัญชี: '+((fbAuth&&fbAuth.currentUser&&fbAuth.currentUser.email)||'-')),
     h('div',{},'ติดต่อ cloud ล่าสุด: '+t),
     h('div',{},`ข้อมูลในเครื่อง: ${Object.keys(days).length} วัน`),
-    sync.err?h('div',{style:'color:#dc2626;line-height:1.4'},sync.err):h('div',{style:'color:#16a34a'},'ไม่มีข้อผิดพลาด'),
-    h('button',{class:'pri',onclick:async()=>{
-      m.remove();toast('กำลังส่งข้อมูลทั้งหมดขึ้น cloud…');
-      for(const r of Object.values(days)){await pushRemote(r);if(sync.err)break}
-      toast(sync.err?'ส่งไม่สำเร็จ: '+sync.err:'ส่งข้อมูลทั้งหมดขึ้น cloud แล้ว');
-    }},'ส่งข้อมูลทั้งหมดขึ้น cloud ตอนนี้'),
+    sync.err?h('div',{style:'color:#dc2626;line-height:1.4;white-space:pre-line;font-size:13px'},h('b',{style:'font-size:15px'},'🔴 Sick'),h('br'),sync.err):h('div',{style:'color:#16a34a;font-weight:bold'},'🟢 Working'),
+    h('button',{class:'pri',onclick:async()=>{m.remove();await pushMany(Object.values(days),{force:true})}},'ส่งข้อมูลทั้งหมดขึ้น cloud ตอนนี้'),
+    h('button',{onclick:()=>{m.remove();cloudReport()}},'ดูรายการที่สำรองบน cloud แล้ว'),
     h('button',{onclick:async()=>{
       m.remove();
       if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
@@ -536,7 +709,9 @@ function syncDialog(){
   document.body.append(m);
 }
 const FB_ERR={
- 'timeout':'ติดต่อ Firestore ไม่ได้ — ตรวจว่าสร้าง Database แล้ว (Firebase → Firestore Database → Create database) และตั้ง Rules แล้ว',
+ 'timeout':'Firestore ไม่ตอบกลับ — เน็ตช้า/รูปใหญ่ หรือยังไม่ได้สร้าง Database / ตั้ง Rules',
+ 'photo-too-large':'รูปใหญ่เกินกว่าจะย่อให้ต่ำกว่า 900KB',
+ 'invalid-argument':'ข้อมูลไม่ถูกต้องหรือเอกสารใหญ่เกิน 1MB',
  'unavailable':'ติดต่อ Firestore ไม่ได้ — ยังไม่ได้สร้าง Database หรือไม่มีอินเทอร์เน็ต',
  'not-found':'ยังไม่ได้สร้าง Firestore Database ในโปรเจกต์ (Firestore Database → Create database)',
  'failed-precondition':'Firestore ยังไม่พร้อมใช้งาน — ตรวจว่าสร้าง Database แล้ว',
@@ -554,7 +729,7 @@ const FB_ERR={
  'auth/too-many-requests':'ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่',
  'auth/configuration-not-found':'ยังไม่ได้เปิดใช้ Authentication ในโปรเจกต์ Firebase (เข้า Authentication แล้วกด Get started)',
  'permission-denied':'ยังไม่ได้ตั้งกฎ Firestore — ใส่กฎให้ผู้ใช้เข้าถึงเฉพาะข้อมูลของตัวเอง แล้วลองใหม่'};
-const fbMsg=e=>FB_ERR[e.code]||('ผิดพลาด: '+(e.code||e.message));
+const fbMsg=e=>{const c=(e&&e.code)||'unknown',msg=(e&&e.message)||String(e),hint=FB_ERR[c];return (hint?hint+'\n':'')+`[${c}] ${msg}`};
 function loginDialog(err){
   return new Promise(res=>{
     const em=h('input',{type:'email',placeholder:'อีเมล',autocomplete:'email'});
@@ -626,6 +801,62 @@ function applySkin(){
   document.getElementById('skinb').textContent=v==='classic'?'ธีม: ขาว (เดิม)':'ธีม: มืออาชีพ';
   const t=document.querySelector('meta[name=theme-color]');if(t)t.content=v==='classic'?'#0b6cc0':'#0f172a';
 }
+
+/* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
+const APP_VER='v34',APP_BUILD='2026-12-01';
+const APP_LOG=[
+  ['v34','เพิ่มหน้า About app'],
+  ['v33','แถบ Loading % ตอนซิงก์'],
+  ['v32','แก้ PDF บน iPhone (สร้างไฟล์ + แชร์)'],
+  ['v31','สถานะซิงก์ Working / Sick'],
+  ['v30','ตั้งค่าขนาดตัวอักษร'],
+  ['v26–29','ซิงก์ใหม่: แยกรูป, ย่อรูป, ดูรายการบน cloud, ข้อความบนรูป ≤30%']
+];
+async function aboutDialog(){
+  let swV='-';
+  try{const t=await (await fetch('sw.js',{cache:'no-store'})).text();const mm=t.match(/V='([^']+)'/);if(mm)swV=mm[1]}catch(e){swV='ออฟไลน์'}
+  let used='-';
+  try{const est=await navigator.storage.estimate();used=(est.usage/1048576).toFixed(1)+' MB'}catch(e){}
+  let pers='-';try{pers=(await navigator.storage.persisted())?'ถาวร':'ชั่วคราว'}catch(e){}
+  let proj='-';try{proj=JSON.parse(localStorage.getItem('fbcfg')||'{}').projectId||'-'}catch(e){}
+  const mode=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches?'แอป (Home Screen)':'เบราว์เซอร์';
+  const latest=swV.replace('checkin-','');
+  const row=(k,v,c)=>h('div',{style:'display:flex;justify-content:space-between;gap:12px;font-size:14px'},h('span',{style:'color:var(--mute)'},k),h('b',{style:c?'color:'+c:''},v));
+  const m=h('div',{id:'mdl'});
+  m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(380px,100%);max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:8px'},
+    h('b',{style:'font-size:16px'},'Check-in เริ่มงานรายวัน'),
+    row('เวอร์ชันแอป',APP_VER),
+    row('อัปเดตเมื่อ',APP_BUILD),
+    row('เวอร์ชันบนเซิร์ฟเวอร์',latest,latest!==APP_VER&&latest.startsWith('v')?'#d97706':''),
+    latest!==APP_VER&&latest.startsWith('v')?h('div',{style:'color:#d97706;font-size:12px'},'มีเวอร์ชันใหม่ — ปิดแล้วเปิดแอปใหม่ 2 รอบ'):null,
+    row('โหมดที่เปิด',mode),
+    row('ข้อมูลในเครื่อง',`${Object.keys(days).length} วัน · ${used}`),
+    row('การเก็บข้อมูล',pers),
+    row('ซิงก์',(fbAuth&&fbAuth.currentUser)?(sync.err?'Sick':'Working'):'ยังไม่ได้ตั้งค่า'),
+    row('Firebase project',proj),
+    h('div',{style:'border-top:1px solid var(--line);padding-top:6px;font-size:12px;color:var(--mute)'},h('b',{},'ประวัติเวอร์ชัน'),
+      ...APP_LOG.map(([v,t])=>h('div',{},`${v} — ${t}`))),
+    h('button',{onclick:()=>m.remove()},'ปิด')));
+  m.onclick=e=>{if(e.target===m)m.remove()};document.body.append(m);
+}
+/* ---------- ตั้งค่า: ขนาดตัวอักษร ---------- */
+const FS_OPT=[['','ปกติ (ค่าเริ่มต้น)'],['s','เล็ก'],['l','ใหญ่'],['xl','ใหญ่มาก']];
+function applyFs(){let v='';try{v=localStorage.getItem('fs')||''}catch(e){}
+  if(v)document.documentElement.dataset.fs=v;else delete document.documentElement.dataset.fs}
+applyFs();
+document.getElementById('setb').onclick=()=>{
+  let cur='';try{cur=localStorage.getItem('fs')||''}catch(e){}
+  const m=h('div',{id:'mdl'});
+  const box=h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(340px,100%);display:flex;flex-direction:column;gap:8px'},
+    h('b',{},'ตั้งค่า'),
+    h('div',{style:'font-size:13px;color:var(--mute)'},'ขนาดตัวอักษร: หมายเหตุเวลา, ชื่อโรงงาน, ช่องบันทึก และข้อความบนรูป'),
+    ...FS_OPT.map(([v,t])=>h('button',{class:v===cur?'pri':'',onclick:()=>{
+      try{if(v)localStorage.setItem('fs',v);else localStorage.removeItem('fs')}catch(e){}
+      applyFs();m.remove();toast('ขนาดตัวอักษร: '+t)}},t)),
+    h('button',{onclick:()=>{m.remove();aboutDialog()}},'About app ('+APP_VER+')'),
+    h('button',{onclick:()=>m.remove()},'ปิด'));
+  m.append(box);m.onclick=e=>{if(e.target===m)m.remove()};document.body.append(m);
+};
 document.getElementById('skinb').onclick=()=>{
   let v='pro';try{v=localStorage.getItem('skin')||'pro'}catch(e){}
   try{localStorage.setItem('skin',v==='classic'?'pro':'classic')}catch(e){}
@@ -654,7 +885,37 @@ function openFacs(){
   };
   draw();m.append(box);document.body.append(m);
 }
-document.getElementById('pdfb').onclick=exportPdf;
+document.getElementById('pdfb').onclick=async()=>{
+  const b=document.getElementById('pdfb');if(b.disabled)return;b.disabled=true;
+  try{await exportPdf()}catch(e){console.error(e);toast('สร้าง PDF ไม่สำเร็จ: '+(e&&e.message||e))}
+  finally{b.disabled=false}
+};
+// iPhone/iPad ไอคอน Home Screen และมือถือ สั่ง window.print() ไม่ได้/ไม่เสถียร → สร้างไฟล์ PDF เองแล้วแชร์
+const PDF_AS_FILE=navigator.standalone===true||matchMedia('(pointer:coarse)').matches;
+
+async function pdfFile(box,fname){
+  toast('กำลังสร้างไฟล์ PDF… (อาจใช้เวลา 10–30 วินาที)');
+  if(!window.html2pdf)await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
+  const x=document.createElement('div');x.id='pdfx';
+  while(box.firstChild)x.append(box.firstChild);document.body.append(x);
+  try{
+    await Promise.all([...x.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
+    const blob=await html2pdf().set({
+      margin:[8,8,8,8],filename:fname+'.pdf',
+      image:{type:'jpeg',quality:0.85},
+      html2canvas:{scale:1.6,useCORS:true,backgroundColor:'#ffffff',windowWidth:1030},
+      jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},
+      pagebreak:{mode:['css','legacy'],avoid:['.dr','.kpi','.sig']}
+    }).from(x).outputPdf('blob');
+    const file=new File([blob],fname+'.pdf',{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:fname})}catch(e){if(e.name!=='AbortError')throw e}
+    }else{
+      const a=h('a',{href:URL.createObjectURL(file),download:fname+'.pdf'});document.body.append(a);a.click();a.remove();
+    }
+    toast('สร้าง PDF แล้ว');
+  }finally{x.remove();box.textContent=''}
+}
 async function exportPdf(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
   toast('กำลังเตรียม PDF…');
@@ -694,7 +955,9 @@ async function exportPdf(){
     h('div',{class:'lg'},...Object.entries(STAT).map(([c,v])=>h('span',{},dot(c),`${v[1]} ${stCnt[c]||0} วัน — ${v[2]}`))),
     h('table',{class:'pt'},cg(),h('thead',{},head)),body,
     h('div',{class:'sig'},...['ผู้บันทึก','ผู้ตรวจสอบ'].map(t=>h('div',{class:'sg'},h('div',{class:'ln'}),t,h('div',{class:'mu'},'วันที่ ____ / ____ / ________')))));
-  const old=document.title;document.title=`Check-in-${y}-${pad(m+1)}`;
+  const fname=`Check-in-${y}-${pad(m+1)}`;
+  if(PDF_AS_FILE){await pdfFile(box,fname);return}
+  const old=document.title;document.title=fname;
   window.onafterprint=()=>{document.title=old;box.textContent=''};
   setTimeout(()=>window.print(),400);
 }
@@ -718,6 +981,8 @@ if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWo
   await seedFacs();
   render();
   if(localStorage.getItem('fbcfg'))syncInit(false);
+  // ขอให้เบราว์เซอร์เก็บข้อมูลถาวร ไม่ลบเองเมื่อพื้นที่เหลือน้อย
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 })();
 </script>
 </body>
