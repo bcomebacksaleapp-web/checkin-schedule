@@ -587,12 +587,27 @@ function needsPush(r){
   if(r.photo){const sg=r.photoSig||sigOf(r.photo);if(c.photoSig!==sg)return true}
   return false;
 }
+const pulling=new Set();
 async function pullPhoto(date,sig){
+  if(pulling.has(date)||!fbPhotos)return false;pulling.add(date);
   try{
-    const snap=await fbPhotos.doc(date).get();
-    const r=days[date];if(!r||r.photoSig!==sig)return;
-    if(snap.exists&&snap.data().photo){r.photo=snap.data().photo;setUp(date,sig);await tx('days','readwrite',s=>s.put(r));laterRender()}
-  }catch(e){console.warn('pullPhoto',date,e)}
+    // อ่านจาก server ก่อน — ถ้าอ่านจาก cache ตอนแอปเพิ่งเปิด (ยังไม่มีรูป) จะได้ "ไม่พบ" แล้วไม่ลองใหม่อีกเลย
+    let snap;try{snap=await fbPhotos.doc(date).get({source:'server'})}catch(e){snap=await fbPhotos.doc(date).get()}
+    const r=days[date];if(!r||r.photoSig!==sig)return false;
+    if(snap.exists&&snap.data().photo){r.photo=snap.data().photo;setUp(date,sig);await tx('days','readwrite',s=>s.put(r));laterRender();return true}
+    return false;
+  }catch(e){console.warn('pullPhoto',date,e);return false}
+  finally{pulling.delete(date)}
+}
+/* ซ่อมรูปที่หาย: วันที่ cloud บอกว่ามีรูป (photoSig) แต่ในเครื่องยังไม่มีรูป → โหลดมาใหม่ */
+async function repairPhotos(show){
+  const miss=Object.values(days).filter(r=>r.photoSig&&!r.photo).map(r=>[r.date,r.photoSig]);
+  if(!miss.length){if(show)toast('รูปครบแล้ว');return 0}
+  let ok=0,i=0;if(show)showProg('ดึงรูป',0,miss.length);
+  const worker=async()=>{while(i<miss.length){const [d,sg]=miss[i++];if(await pullPhoto(d,sg))ok++;if(show)showProg('ดึงรูป',i,miss.length)}};
+  try{await Promise.all([worker(),worker(),worker()])}finally{if(show)hideProg()}
+  if(show||ok)toast(`ดึงรูปจาก cloud ${ok}/${miss.length} วัน`+(ok<miss.length?' (บางวันยังไม่มีรูปบน cloud — กดสำรองจากเครื่องที่มีรูป)':''));
+  return ok;
 }
 function startSync(user){
   sync.err='';sync.pending=0;updSync();
@@ -654,6 +669,7 @@ function startSync(user){
     }
     if(first&&!snap.metadata.fromCache){ // ส่งข้อมูลในเครื่องที่ฝั่ง cloud ยังไม่มีขึ้นไป
       first=false;toast('เชื่อมต่อ cloud แล้ว');
+      setTimeout(()=>repairPhotos(false),1500);
       const have=new Set(snap.docs.map(x=>x.id));
       const miss=Object.values(days).filter(l=>!have.has(l.date)&&autoAllowed(l.date));
       if(miss.length)pushMany(miss,{quiet:true});
@@ -753,6 +769,8 @@ function syncDialog(){
         list.length?h('button',{style:'font-size:12px',onclick:async()=>{m.remove();if(confirm(`ส่งใหม่ทั้งเดือน ${TH_MY(mk)} ${list.length} วัน (รวมรูป)? ใช้เมื่อสงสัยว่าข้อมูลบน cloud ไม่ครบ`))await pushMany(list,{force:true})}},'บังคับส่งใหม่ทั้งเดือน'):null)})(),
     syncCurOnly()?null:h('button',{onclick:async()=>{m.remove();await pushMany(Object.values(days))}},'ส่งทุกเดือนที่ยังไม่ขึ้น cloud'),
     h('button',{onclick:()=>{m.remove();cloudReport()}},'ดูรายการที่สำรองบน cloud แล้ว'),
+    (()=>{const n=Object.values(days).filter(r=>r.photoSig&&!r.photo).length;
+      return h('button',{onclick:()=>{m.remove();repairPhotos(true)}},n?`ดึงรูปที่ยังไม่มีในเครื่อง (${n} วัน)`:'ดึงรูปจาก cloud อีกครั้ง')})(),
     h('button',{onclick:async()=>{
       m.remove();
       if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
@@ -857,8 +875,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v47',APP_BUILD='2026-12-01';
+const APP_VER='v48',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v48','แก้รูปไม่มาในเครื่องใหม่/Home Screen: ดึงรูปจาก server + ซ่อมรูปที่หายอัตโนมัติ'],
   ['v47','ธีม Aqua Splash ใช้สี #96cbcf สีเดียว (ไม่มีน้ำเงินเข้ม)'],
   ['v46','ธีมที่ 3: Aqua Splash (Pantone สีประจำปี 2027)'],
   ['v45','PDF iPhone: จัดหน้าละ 2–3 วัน (วาดทีละวันแล้วจัดหน้าตามขนาดจริง)'],
