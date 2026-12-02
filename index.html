@@ -588,11 +588,16 @@ function needsPush(r){
   return false;
 }
 const pulling=new Set();
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function pullPhoto(date,sig){
   if(pulling.has(date)||!fbPhotos)return false;pulling.add(date);
   try{
-    // อ่านจาก server ก่อน — ถ้าอ่านจาก cache ตอนแอปเพิ่งเปิด (ยังไม่มีรูป) จะได้ "ไม่พบ" แล้วไม่ลองใหม่อีกเลย
-    let snap;try{snap=await fbPhotos.doc(date).get({source:'server'})}catch(e){snap=await fbPhotos.doc(date).get()}
+    // iPhone/iPad: ดึงจาก server โดยตรง (cache ใน Home Screen มักว่าง ทำให้ได้ "ไม่พบ" แล้วไม่ลองใหม่)
+    // คอม: อ่านจาก cache ในเครื่องก่อน ไม่มีค่อยไป server — ประหยัดโควตาและเร็วกว่า
+    const order=IS_IOS?['server','cache']:['cache','server'];
+    let snap=null;
+    for(const src of order){try{snap=await fbPhotos.doc(date).get({source:src});if(snap.exists&&snap.data().photo)break}catch(e){}}
+    if(!snap)return false;
     const r=days[date];if(!r||r.photoSig!==sig)return false;
     if(snap.exists&&snap.data().photo){r.photo=snap.data().photo;setUp(date,sig);await tx('days','readwrite',s=>s.put(r));laterRender();return true}
     return false;
@@ -875,8 +880,9 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v48',APP_BUILD='2026-12-01';
+const APP_VER='v49',APP_BUILD='2026-12-01';
 const APP_LOG=[
+  ['v49','ดึงรูป: iPhone ดึงจาก cloud โดยตรง, คอมอ่านจากเครื่องก่อน'],
   ['v48','แก้รูปไม่มาในเครื่องใหม่/Home Screen: ดึงรูปจาก server + ซ่อมรูปที่หายอัตโนมัติ'],
   ['v47','ธีม Aqua Splash ใช้สี #96cbcf สีเดียว (ไม่มีน้ำเงินเข้ม)'],
   ['v46','ธีมที่ 3: Aqua Splash (Pantone สีประจำปี 2027)'],
