@@ -133,6 +133,47 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 #legrow #legend{margin:0}
 #legrow button{flex:none;padding:4px 10px;font-size:13px}
 @media (max-width:600px){#legrow{margin:0 12px 6px}}
+:root{--jacc:#2563eb}
+#tabs{display:flex;gap:4px;padding:6px 16px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+#tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);padding:8px 12px;font-weight:600;min-height:0}
+#tabs button.on{color:var(--ink);border-bottom-color:var(--jacc)}
+#jbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;margin-left:6px;text-align:center}
+#jbadge:empty{display:none}
+#jobs{display:none;padding:4px 16px calc(150px + env(safe-area-inset-bottom));max-width:920px}
+#jobs h3{font-size:16px;margin:18px 0 10px}
+.jcard{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px}
+.jcard.al{border-left:4px solid #dc2626}
+.jcard.ok{border-left:4px solid #16a34a}
+.alrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line);flex-wrap:wrap}
+.jgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.jgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.jcard input:not([type=checkbox]){font:inherit;font-size:16px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);width:100%}
+.jrem{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px}
+.jrem label{display:flex;align-items:center;gap:6px}
+.jrem input[type=checkbox]{width:20px;height:20px;accent-color:var(--jacc)}
+.jcard input.cu{width:90px}
+.tl{display:flex;gap:12px;margin-bottom:12px}
+.tld{flex:none;width:74px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 0;font-size:12px;color:var(--mute);align-self:flex-start}
+.tld .dd{font-size:24px;font-weight:700;color:var(--ink);line-height:1.15}
+.tlb{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tlh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);min-height:0;cursor:pointer}
+.chip.due{background:#dc26261a;border-color:#dc2626;color:#dc2626;font-weight:600}
+.chip.soon{background:#f59e0b1f;border-color:#f59e0b}
+.chip.done{background:#16a34a1a;border-color:#16a34a;color:#16a34a}
+.att{display:inline-flex;gap:2px}
+.chip.pdf{border-color:var(--jacc);color:var(--jacc);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.add{border-style:dashed;color:var(--mute)}
+.qno{font-size:13px;font-weight:600;color:var(--jacc)}
+#mdl a.btn{text-decoration:none;display:inline-flex;align-items:center}
+th.d .jst{font-size:11px;color:var(--jacc);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 6px 0}
+@media (max-width:600px){
+ #tabs{padding:4px 8px 0}
+ .wrap{max-height:calc(100dvh - 236px - env(safe-area-inset-top))}
+ #jobs{padding:4px 12px calc(150px + env(safe-area-inset-bottom))}
+ .tld{width:62px}
+}
 :root[data-skin=classic]{--bg:#f4f5f7;--card:#fff;--ink:#1f2937;--mute:#6b7280;--line:#c9ced6;--red:#c62828;--wk:#f6e3e8;--today:#fff4c2;--m1:#dff0d0;--m2:#cdeafc;--acc:#0b6cc0;--crit:#fdecec;--critln:#e5a1a1;color-scheme:light}
 </style>
 <style id="pro">
@@ -243,6 +284,7 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
   <label class="btn">นำเข้า<input id="imp" type="file" accept=".json" hidden></label>
   </div>
 </header>
+<nav id="tabs"><button id="tab-ci" class="on">ตาราง Check-in</button><button id="tab-job">Schedule งาน<span id="jbadge"></span></button></nav>
 <div id="legrow">
 <details id="legend"><summary>ความหมายสีสถานะเริ่มงาน</summary>
 <div>🟢 <b>ปกติ</b> — เริ่มงานตามเวลา ไม่มีปัญหา</div>
@@ -254,6 +296,7 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
 </div>
 <div class="wrap"><table id="tbl"></table></div>
 <div id="sum"></div>
+<div id="jobs"></div>
 <datalist id="facl"></datalist>
 <div id="pdf"></div>
 <div id="lb"></div>
@@ -278,6 +321,7 @@ const dbp=new Promise((res,rej)=>{const r=indexedDB.open('checkin-sched',1);
 const tx=(st,mode,fn)=>dbp.then(db=>new Promise((res,rej)=>{const t=db.transaction(st,mode);const rq=fn(t.objectStore(st));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error);}));
 
 let pushRemote=null;
+let pushJob=null,unsubJ=null,pushFile=null,unsubF=null,jobs=[],editId=null;
 let days={};      // date -> record
 let cache=[];     // {key,type,lat,lng,date?,data}
 let view=new Date(); view.setDate(1);
@@ -452,7 +496,7 @@ function render(){
     const sel=h('select',{class:'st',title:'สถานะเริ่มงาน',onchange:async()=>{const x=days[k]||{date:k};x.status=sel.value;await save(x);render()}},
       ...[['','— สถานะ —'],['g','🟢 ปกติ'],['y','🟡 แจ้งเตือน'],['r','🔴 หยุด'],['b','🔵 พิเศษ']].map(([v,t])=>h('option',{value:v},t)));
     sel.value=es;
-    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'ฝน':''),sel));
+    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'ฝน':''),sel,jobs.filter(j=>j.start===k).map(j=>h('div',{class:'jst',title:j.name},'เริ่มงาน: '+j.name))));
     // photo
     const t0=r.takenAt?new Date(r.takenAt):null;
     const late=!!(t0&&t0.getHours()*60+t0.getMinutes()>LATE_MIN);
@@ -614,6 +658,31 @@ async function repairPhotos(show){
   if(show||ok)toast(`ดึงรูปจาก cloud ${ok}/${miss.length} วัน`+(ok<miss.length?' (บางวันยังไม่มีรูปบน cloud — กดสำรองจากเครื่องที่มีรูป)':''));
   return ok;
 }
+function syncColl(db,uid,name,type,pre,onCh){
+  const col=db.collection('users').doc(uid).collection(name);
+  const push=async o=>{
+    try{
+      const d=JSON.parse(JSON.stringify(o));
+      if(JSON.stringify(d).length>950000){toast('"'+(o.name||o.id)+'" ใหญ่เกิน ~0.9MB — เก็บไว้เฉพาะเครื่องนี้ ไม่ซิงก์ขึ้น cloud');return}
+      await withTimeout(col.doc(o.id).set(d));
+    }catch(e){sync.err=fbMsg(e);updSync()}
+  };
+  let first=true;
+  const un=col.onSnapshot({includeMetadataChanges:true},async snap=>{
+    let ch=false;
+    for(const c of snap.docChanges()){
+      const d=c.doc.data(),lc=cache.find(x=>x.key===pre+d.id),l=lc&&lc.data;
+      if(!l||(d.updatedAt||0)>(l.updatedAt||0)){await putCache({key:pre+d.id,type,lat:0,lng:0,data:d});ch=true}
+      else if((l.updatedAt||0)>(d.updatedAt||0)&&!snap.metadata.fromCache)push(l);
+    }
+    if(first&&!snap.metadata.fromCache){
+      first=false;const have=new Set(snap.docs.map(x=>x.id));
+      for(const c of cache)if(c.type===type&&c.data&&!have.has(c.data.id))push(c.data);
+    }
+    if(ch)onCh();
+  },e=>{sync.err=fbMsg(e);updSync()});
+  return [push,un];
+}
 function startSync(user){
   sync.err='';sync.pending=0;updSync();
   const db=firebase.firestore();
@@ -650,6 +719,9 @@ function startSync(user){
       return m;
     }finally{sync.pending--;updSync()}
   };
+  if(unsubJ)unsubJ();if(unsubF)unsubF();
+  [pushJob,unsubJ]=syncColl(db,user.uid,'jobs','job','j:',()=>{loadJobs();renderJobs();updBadge();laterRender()});
+  [pushFile,unsubF]=syncColl(db,user.uid,'files','jfile','jf:',()=>renderJobs());
   if(unsub)unsub();
   let first=true,gotServer=false;
   setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=fbMsg({code:'timeout',message:'โหลดข้อมูลจาก cloud ไม่ได้ภายใน 20 วินาที'});updSync();toast(sync.err)}},20000);
@@ -779,7 +851,7 @@ function syncDialog(){
     h('button',{onclick:async()=>{
       m.remove();
       if(confirm('ออกจากระบบซิงก์บนเครื่องนี้? (ข้อมูลในเครื่องยังอยู่)')){
-        if(unsub)unsub();unsub=null;pushRemote=null;await fbAuth.signOut();setSyncLabel('ตั้งค่าซิงก์');
+        if(unsub)unsub();unsub=null;pushRemote=null;if(unsubJ)unsubJ();unsubJ=null;pushJob=null;if(unsubF)unsubF();unsubF=null;pushFile=null;await fbAuth.signOut();setSyncLabel('ตั้งค่าซิงก์');
       }
     }},'ออกจากระบบ'),
     h('button',{onclick:()=>m.remove()},'ปิด')));
@@ -859,6 +931,153 @@ document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Dat
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
 document.getElementById('bulk').onchange=async e=>{await handleFiles(e.target.files,null);e.target.value=''};
 document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
+/* ---------- Schedule งาน ---------- */
+const parseD=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const ymd=d=>key(d.getFullYear(),d.getMonth(),d.getDate());
+const fmtD=s=>{const d=parseD(s);return `${d.getDate()} ${TH_S[d.getMonth()]} ${d.getFullYear()}`};
+const isWork=d=>d.getDay()!==0&&d.getDay()!==6; // จันทร์–ศุกร์ (ยังไม่หักวันหยุดนักขัตฤกษ์)
+function subWork(s,n){const d=parseD(s);let k=n;while(k>0){d.setDate(d.getDate()-1);if(isWork(d))k--}return ymd(d)}
+function workBetween(a,b){const d=parseD(a),e=parseD(b);let c=0;while(d<e){d.setDate(d.getDate()+1);if(isWork(d))c++}return c}
+function remState(j,r){
+  const due=subWork(j.start,r.n),t=todayKey();
+  if(r.done)return['done',due,0];
+  if(t>=due)return['due',due,0];
+  const left=workBetween(t,due);return[left<=3?'soon':'wait',due,left];
+}
+function loadJobs(){jobs=cache.filter(c=>c.type==='job'&&c.data&&!c.data.deleted).map(c=>c.data)}
+function dueItems(){
+  const t=todayKey(),out=[];
+  for(const j of jobs){if(t>j.start)continue;for(const r of (j.rem||[])){const[st,due]=remState(j,r);if(st==='due')out.push({j,r,due})}}
+  return out.sort((a,b)=>a.due<b.due?-1:1);
+}
+function updBadge(){const n=dueItems().length;const b=document.getElementById('jbadge');if(b)b.textContent=n?String(n):''}
+async function saveJob(j){
+  j.updatedAt=Date.now();
+  await putCache({key:'j:'+j.id,type:'job',lat:0,lng:0,data:j});
+  if(pushJob)pushJob(j);
+  loadJobs();renderJobs();updBadge();render();
+}
+async function saveFile(f){
+  f.updatedAt=Date.now();
+  await putCache({key:'jf:'+f.id,type:'jfile',lat:0,lng:0,data:f});
+  if(pushFile)pushFile(f);
+  renderJobs();
+}
+const jobFiles=id=>cache.filter(c=>c.type==='jfile'&&c.data&&c.data.jobId===id&&!c.data.deleted).map(c=>c.data);
+function attachRow(j){
+  const fin=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
+  fin.onchange=async()=>{
+    for(const f of fin.files){
+      if(f.size>15e6){toast('ไฟล์ '+f.name+' ใหญ่เกิน 15MB');continue}
+      const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+      await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId:j.id,name:f.name,size:f.size,url});
+    }
+    toast('แนบไฟล์แล้ว');
+  };
+  return h('div',{class:'chips'},
+    jobFiles(j.id).map(f=>h('span',{class:'att'},
+      h('button',{class:'chip pdf',onclick:()=>viewPdf(f)},'PDF: '+f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
+      h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
+    h('label',{class:'chip add'},'+ แนบ PDF',fin));
+}
+async function viewPdf(f){
+  if(!f.url){toast('ไฟล์นี้ยังไม่ได้ซิงก์มาที่เครื่องนี้');return}
+  const blob=await (await fetch(f.url)).blob();
+  const u=URL.createObjectURL(blob);
+  const m=h('div',{id:'mdl'});
+  const close=()=>{m.remove();URL.revokeObjectURL(u)};
+  m.append(h('div',{style:'background:var(--card);padding:12px;border-radius:12px;width:min(900px,100%);height:min(92vh,1000px);display:flex;flex-direction:column;gap:8px'},
+    h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},
+      h('b',{style:'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},f.name),
+      h('a',{class:'btn',href:u,target:'_blank',rel:'noopener'},'เปิดเต็มจอ'),
+      h('a',{class:'btn',href:u,download:f.name},'ดาวน์โหลด'),
+      h('button',{onclick:close},'ปิด')),
+    h('iframe',{src:u,title:f.name,style:'flex:1;width:100%;border:1px solid var(--line);border-radius:6px;background:#fff'})));
+  document.body.append(m);
+}
+function renderJobs(){
+  const root=document.getElementById('jobs');if(!root||root.style.display!=='block')return;
+  root.textContent='';
+  const t=todayKey();
+  const al=dueItems();
+  root.append(h('div',{class:'jcard '+(al.length?'al':'ok')},
+    h('b',{},al.length?`ถึงกำหนดส่ง Worker list (${al.length})`:'ยังไม่มีงานที่ถึงกำหนดส่ง Worker list'),
+    ...al.map(({j,r,due})=>h('div',{class:'alrow'},
+      h('div',{},h('b',{},j.name),j.qno?` · QT ${j.qno}`:'',` · เริ่ม ${fmtD(j.start)} · ครบกำหนดส่ง ${fmtD(due)} (ก่อน ${r.n} วันทำงาน)`),
+      h('button',{class:'pri',onclick:()=>{r.done=true;saveJob(j)}},'ส่งแล้ว')))));
+  // ฟอร์มเพิ่ม/แก้ไข
+  const e=editId?jobs.find(x=>x.id===editId):null;
+  const nm=h('input',{placeholder:'เช่น ซ่อมบำรุงประจำปี Line 2'});nm.value=e?e.name:'';
+  const fc=h('input',{list:'facl',placeholder:'ชื่อโรงงาน'});fc.value=e?(e.factory||''):'';
+  const sd=h('input',{type:'date'});sd.value=e?e.start:'';
+  const ed=h('input',{type:'date'});ed.value=e?(e.end||''):'';
+  const has=n=>e?(e.rem||[]).some(r=>r.n===n):(n===7||n===10);
+  const c10=h('input',{type:'checkbox'});c10.checked=has(10);
+  const c7=h('input',{type:'checkbox'});c7.checked=has(7);
+  const cu=h('input',{class:'cu',inputmode:'numeric',placeholder:'เช่น 5'});
+  cu.value=e?(e.rem||[]).filter(r=>r.n!==7&&r.n!==10).map(r=>r.n).join(','):'';
+  const nt=h('input',{placeholder:'หมายเหตุ (ถ้ามี)'});nt.value=e?(e.note||''):'';
+  const qn=h('input',{placeholder:'เช่น QT-2026-0123'});qn.value=e?(e.qno||''):'';
+  const submit=async()=>{
+    if(!nm.value.trim()||!sd.value){toast('ใส่ชื่องานและวันเริ่มงาน');return}
+    const ns=new Set();if(c10.checked)ns.add(10);if(c7.checked)ns.add(7);
+    cu.value.split(/[^0-9]+/).map(Number).filter(x=>x>0&&x<=120).forEach(x=>ns.add(x));
+    const old=e?(e.rem||[]):[];
+    const rem=[...ns].sort((a,b)=>b-a).map(n=>({n,done:!!(old.find(r=>r.n===n)||{}).done}));
+    const j=e||{id:'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+    if(e&&e.start!==sd.value)rem.forEach(r=>r.done=false); // เปลี่ยนวันเริ่ม = เริ่มนับเตือนใหม่
+    Object.assign(j,{name:nm.value.trim(),qno:qn.value.trim(),factory:fc.value.trim(),start:sd.value,end:ed.value||'',note:nt.value.trim(),rem});
+    editId=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
+  };
+  root.append(h('div',{class:'jcard'},
+    h('b',{},e?'แก้ไขงาน':'เพิ่มงานใน Schedule'),
+    h('div',{class:'jgrid'},h('label',{},'ชื่องาน',nm),h('label',{},'เลขที่ใบ Quotation',qn),h('label',{},'โรงงาน',fc),h('label',{},'วันเริ่มงาน',sd),h('label',{},'วันจบงาน (ถ้ามี)',ed)),
+    h('div',{class:'jrem'},h('span',{},'เตือนส่ง Worker list ก่อนวันเริ่ม:'),
+      h('label',{},c10,'10 วันทำงาน'),h('label',{},c7,'7 วันทำงาน'),h('label',{},'กำหนดเอง',cu,'วันทำงาน')),
+    nt,
+    h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},
+      h('button',{class:'pri',onclick:submit},e?'บันทึกการแก้ไข':'เพิ่มงาน'),
+      e?h('button',{onclick:()=>{editId=null;renderJobs()}},'ยกเลิก'):null),
+    h('div',{class:'small'},'นับเฉพาะวันจันทร์–ศุกร์ ยังไม่หักวันหยุดนักขัตฤกษ์')));
+  // Timeline
+  const card=j=>{
+    const d=parseD(j.start),left=j.start>t?workBetween(t,j.start):0;
+    const chips=(j.rem||[]).map(r=>{
+      const[st,due,lf]=remState(j,r);
+      const txt=st==='done'?`ส่งแล้ว ✓ (ก่อน ${r.n} วันทำงาน)`
+        :st==='due'?(t>j.start?'เลยกำหนด':'ถึงกำหนดส่ง')+` ${fmtD(due)} (ก่อน ${r.n} วันทำงาน)`
+        :`เตือน ${fmtD(due)} (ก่อน ${r.n} วันทำงาน)${st==='soon'?` · อีก ${lf} วันทำงาน`:''}`;
+      return h('button',{class:'chip '+st,title:'กดเพื่อสลับ ส่งแล้ว / ยังไม่ส่ง',onclick:()=>{r.done=!r.done;saveJob(j)}},txt);
+    });
+    return h('div',{class:'tl'},
+      h('div',{class:'tld'},h('div',{class:'dd'},String(d.getDate())),h('div',{},`${TH_S[d.getMonth()]} ${d.getFullYear()}`)),
+      h('div',{class:'tlb'},
+        h('div',{class:'tlh'},h('b',{},j.name),h('span',{class:'tag'},j.start>t?`อีก ${left} วันทำงาน`:(j.start===t?'เริ่มวันนี้':((j.end||j.start)>=t?'กำลังดำเนินการ':'จบแล้ว')))),
+        j.qno?h('div',{class:'qno'},'ใบ Quotation: '+j.qno):null,
+        h('div',{class:'small'},[j.factory,j.end?`${fmtD(j.start)} – ${fmtD(j.end)}`:`เริ่ม ${fmtD(j.start)}`].filter(Boolean).join(' · ')),
+        j.note?h('div',{class:'small'},j.note):null,
+        chips.length?h('div',{class:'chips'},chips):h('div',{class:'small'},'ไม่ได้ตั้งเตือน'),
+        attachRow(j),
+        h('div',{class:'small'},
+          h('button',{onclick:()=>{editId=j.id;renderJobs();window.scrollTo({top:0,behavior:'smooth'})}},'แก้ไข'),' · ',
+          h('button',{onclick:async()=>{if(!confirm('ลบงาน "'+j.name+'"?'))return;j.deleted=true;await saveJob(j)}},'ลบ'))));
+  };
+  const up=jobs.filter(j=>(j.end||j.start)>=t).sort((a,b)=>a.start<b.start?-1:1);
+  const past=jobs.filter(j=>(j.end||j.start)<t).sort((a,b)=>a.start>b.start?-1:1);
+  root.append(h('h3',{},'Timeline งาน'),up.length?h('div',{},up.map(card)):h('div',{class:'small'},'ยังไม่มีงานที่กำลังจะมาถึง'));
+  if(past.length)root.append(h('details',{style:'margin-top:12px'},h('summary',{},`งานที่ผ่านไปแล้ว (${past.length})`),h('div',{style:'margin-top:10px'},past.map(card))));
+}
+function showTab(tn){
+  const ci=tn!=='job';
+  for(const sel of ['#legrow','.wrap','#sum']){const el=document.querySelector(sel);if(el)el.style.display=ci?'':'none'}
+  document.getElementById('jobs').style.display=ci?'none':'block';
+  document.getElementById('tab-ci').classList.toggle('on',ci);
+  document.getElementById('tab-job').classList.toggle('on',!ci);
+  try{localStorage.setItem('tab',ci?'ci':'job')}catch(e){}
+  if(!ci)renderJobs();
+}
+document.getElementById('tab-ci').onclick=()=>showTab('ci');
+document.getElementById('tab-job').onclick=()=>showTab('job');
 function goLatest(){
   const ds=Object.values(days).filter(r=>r.photo).map(r=>r.date).sort();
   if(!ds.length){toast('ยังไม่มีรูปในระบบ');return}
@@ -1124,7 +1343,7 @@ document.getElementById('imp').onchange=async e=>{
   try{const j=JSON.parse(await f.text());
     for(const r of j.days||[])await save(r);
     for(const c of j.cache||[])await putCache(c);
-    toast('นำเข้าแล้ว');render();}catch(x){toast('ไฟล์ไม่ถูกต้อง')}
+    toast('นำเข้าแล้ว');loadJobs();render();updBadge();}catch(x){toast('ไฟล์ไม่ถูกต้อง')}
   e.target.value='';
 };
 
@@ -1133,7 +1352,12 @@ if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWo
   const a=await tx('days','readonly',s=>s.getAll());a.forEach(r=>days[r.date]=r);
   cache=await tx('cache','readonly',s=>s.getAll())||[];
   await seedFacs();
+  loadJobs();
   render();
+  updBadge();
+  let tb='ci';try{tb=localStorage.getItem('tab')||'ci'}catch(e){}
+  showTab(tb);
+  const nd=dueItems().length;if(nd)toast(`มี ${nd} งานที่ถึงกำหนดส่ง Worker list — ดูที่แท็บ Schedule งาน`);
   if(localStorage.getItem('fbcfg'))syncInit(false);
   // ขอให้เบราว์เซอร์เก็บข้อมูลถาวร ไม่ลบเองเมื่อพื้นที่เหลือน้อย
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
