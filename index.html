@@ -167,6 +167,25 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .chip.add{border-style:dashed;color:var(--mute)}
 .qno{font-size:13px;font-weight:600;color:var(--jacc)}
 #mdl a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.cal-nav{display:flex;gap:8px;align-items:center}
+.cal-nav b{flex:1;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal-h{font-size:11px;color:var(--mute);text-align:center;padding:2px 0;font-weight:600}
+.cal-c{min-height:84px;border:1px solid var(--line);border-radius:5px;padding:3px;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden;background:var(--card);min-width:0}
+.cal-c:hover{border-color:var(--jacc)}
+.cal-c.empty{border:none;background:none;cursor:default}
+.cal-c.we{background:var(--wk)}
+.cal-c.today{outline:2px solid var(--jacc);outline-offset:-2px}
+.cal-d{font-size:12px;font-weight:600}
+.cal-j,.cal-r{font:inherit;font-size:10.5px;line-height:1.35;padding:1px 4px;border-radius:3px;border:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0;cursor:pointer;width:100%}
+.cal-j{background:var(--jacc);color:#fff}
+.cal-j.st{font-weight:700}
+.cal-r{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.cal-r.due{border-color:#dc2626;color:#dc2626;font-weight:700;background:#dc26261a}
+.cal-r.soon{border-color:#f59e0b;background:#f59e0b1f}
+.cal-r.done{border-color:#16a34a;color:#16a34a}
+.tl.flash .tlb{outline:3px solid var(--jacc);outline-offset:1px}
+@media (max-width:600px){.cal-c{min-height:62px;padding:2px}.cal-j,.cal-r{font-size:9.5px;padding:0 3px}.cal{gap:2px}}
 th.d .jst{font-size:11px;color:var(--jacc);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 6px 0}
 @media (max-width:600px){
  #tabs{padding:4px 8px 0}
@@ -321,7 +340,7 @@ const dbp=new Promise((res,rej)=>{const r=indexedDB.open('checkin-sched',1);
 const tx=(st,mode,fn)=>dbp.then(db=>new Promise((res,rej)=>{const t=db.transaction(st,mode);const rq=fn(t.objectStore(st));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error);}));
 
 let pushRemote=null;
-let pushJob=null,unsubJ=null,pushFile=null,unsubF=null,jobs=[],editId=null;
+let pushJob=null,unsubJ=null,pushFile=null,unsubF=null,jobs=[],editId=null,calView=null,prefillStart=null;
 let days={};      // date -> record
 let cache=[];     // {key,type,lat,lng,date?,data}
 let view=new Date(); view.setDate(1);
@@ -964,16 +983,51 @@ async function saveFile(f){
   renderJobs();
 }
 const jobFiles=id=>cache.filter(c=>c.type==='jfile'&&c.data&&c.data.jobId===id&&!c.data.deleted).map(c=>c.data);
+async function addPdfs(jobId,files){
+  let n=0;
+  for(const f of files){
+    if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast(f.name+' ไม่ใช่ไฟล์ PDF');continue}
+    if(f.size>15e6){toast('ไฟล์ '+f.name+' ใหญ่เกิน 15MB');continue}
+    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,name:f.name,size:f.size,url});n++;
+  }
+  if(n)toast(`แนบ PDF แล้ว ${n} ไฟล์`);
+}
+function focusJob(id){
+  const el=document.querySelector(`[data-job="${id}"]`);
+  if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}
+}
+function calendarCard(){
+  if(!calView){const n=new Date();calView=new Date(n.getFullYear(),n.getMonth(),1)}
+  const y=calView.getFullYear(),m=calView.getMonth(),n=new Date(y,m+1,0).getDate(),t=todayKey();
+  const grid=h('div',{class:'cal'},TH_D.map(d=>h('div',{class:'cal-h'},d)));
+  for(let i=0;i<new Date(y,m,1).getDay();i++)grid.append(h('div',{class:'cal-c empty'}));
+  for(let d=1;d<=n;d++){
+    const k=key(y,m,d),dw=new Date(y,m,d).getDay(),items=[];
+    for(const j of jobs){
+      if(k>=j.start&&k<=(j.end||j.start))
+        items.push(h('button',{class:'cal-j'+(k===j.start?' st':''),title:j.name+(j.qno?' · '+j.qno:''),onclick:ev=>{ev.stopPropagation();focusJob(j.id)}},(k===j.start?'▶ ':'')+j.name));
+      for(const r of (j.rem||[])){
+        const[st,due]=remState(j,r);
+        if(due===k)items.push(h('button',{class:'cal-r '+st,title:`ส่ง Worker list: ${j.name} (ก่อน ${r.n} วันทำงาน)`,onclick:ev=>{ev.stopPropagation();focusJob(j.id)}},`WL ${r.n}: ${j.name}`));
+      }
+    }
+    grid.append(h('div',{class:'cal-c'+(dw===0||dw===6?' we':'')+(k===t?' today':''),title:'กดเพื่อเพิ่มงานที่เริ่มวันนี้',
+      onclick:()=>{editId=null;prefillStart=k;renderJobs();const f=document.getElementById('jform');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})}},
+      h('div',{class:'cal-d'},String(d)),items));
+  }
+  return h('div',{class:'jcard'},
+    h('div',{class:'cal-nav'},
+      h('button',{onclick:()=>{calView=new Date(y,m-1,1);renderJobs()}},'◀'),
+      h('b',{},`ปฏิทินงาน ${TH_M[m]} ${y}`),
+      h('button',{onclick:()=>{calView=new Date(y,m+1,1);renderJobs()}},'▶'),
+      h('button',{onclick:()=>{calView=null;renderJobs()}},'เดือนนี้')),
+    grid,
+    h('div',{class:'small'},'แถบน้ำเงิน = ช่วงทำงาน · WL = วันครบกำหนดส่ง Worker list (แดง ถึงกำหนด · ส้ม ใกล้ถึง · เขียว ส่งแล้ว) · กดวันว่างเพื่อเพิ่มงานที่เริ่มวันนั้น'));
+}
 function attachRow(j){
   const fin=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
-  fin.onchange=async()=>{
-    for(const f of fin.files){
-      if(f.size>15e6){toast('ไฟล์ '+f.name+' ใหญ่เกิน 15MB');continue}
-      const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-      await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId:j.id,name:f.name,size:f.size,url});
-    }
-    toast('แนบไฟล์แล้ว');
-  };
+  fin.onchange=()=>addPdfs(j.id,[...fin.files]);
   return h('div',{class:'chips'},
     jobFiles(j.id).map(f=>h('span',{class:'att'},
       h('button',{class:'chip pdf',onclick:()=>viewPdf(f)},'PDF: '+f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
@@ -1009,7 +1063,7 @@ function renderJobs(){
   const e=editId?jobs.find(x=>x.id===editId):null;
   const nm=h('input',{placeholder:'เช่น ซ่อมบำรุงประจำปี Line 2'});nm.value=e?e.name:'';
   const fc=h('input',{list:'facl',placeholder:'ชื่อโรงงาน'});fc.value=e?(e.factory||''):'';
-  const sd=h('input',{type:'date'});sd.value=e?e.start:'';
+  const sd=h('input',{type:'date'});sd.value=e?e.start:(prefillStart||'');
   const ed=h('input',{type:'date'});ed.value=e?(e.end||''):'';
   const has=n=>e?(e.rem||[]).some(r=>r.n===n):(n===7||n===10);
   const c10=h('input',{type:'checkbox'});c10.checked=has(10);
@@ -1018,6 +1072,9 @@ function renderJobs(){
   cu.value=e?(e.rem||[]).filter(r=>r.n!==7&&r.n!==10).map(r=>r.n).join(','):'';
   const nt=h('input',{placeholder:'หมายเหตุ (ถ้ามี)'});nt.value=e?(e.note||''):'';
   const qn=h('input',{placeholder:'เช่น QT-2026-0123'});qn.value=e?(e.qno||''):'';
+  const pf=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
+  const pfl=h('span',{class:'small'},'ยังไม่ได้เลือกไฟล์');
+  pf.onchange=()=>{pfl.textContent=pf.files.length?[...pf.files].map(f=>f.name).join(', '):'ยังไม่ได้เลือกไฟล์'};
   const submit=async()=>{
     if(!nm.value.trim()||!sd.value){toast('ใส่ชื่องานและวันเริ่มงาน');return}
     const ns=new Set();if(c10.checked)ns.add(10);if(c7.checked)ns.add(7);
@@ -1027,17 +1084,21 @@ function renderJobs(){
     const j=e||{id:'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
     if(e&&e.start!==sd.value)rem.forEach(r=>r.done=false); // เปลี่ยนวันเริ่ม = เริ่มนับเตือนใหม่
     Object.assign(j,{name:nm.value.trim(),qno:qn.value.trim(),factory:fc.value.trim(),start:sd.value,end:ed.value||'',note:nt.value.trim(),rem});
-    editId=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
+    const pend=[...pf.files];editId=null;prefillStart=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
+    if(pend.length)await addPdfs(j.id,pend);
   };
-  root.append(h('div',{class:'jcard'},
+  root.append(calendarCard());
+  root.append(h('div',{class:'jcard',id:'jform'},
     h('b',{},e?'แก้ไขงาน':'เพิ่มงานใน Schedule'),
     h('div',{class:'jgrid'},h('label',{},'ชื่องาน',nm),h('label',{},'เลขที่ใบ Quotation',qn),h('label',{},'โรงงาน',fc),h('label',{},'วันเริ่มงาน',sd),h('label',{},'วันจบงาน (ถ้ามี)',ed)),
     h('div',{class:'jrem'},h('span',{},'เตือนส่ง Worker list ก่อนวันเริ่ม:'),
       h('label',{},c10,'10 วันทำงาน'),h('label',{},c7,'7 วันทำงาน'),h('label',{},'กำหนดเอง',cu,'วันทำงาน')),
     nt,
+    h('div',{class:'jrem'},h('span',{},'ไฟล์แนบ PDF (ใบ Quotation ฯลฯ):'),
+      e?attachRow(e):h('label',{class:'chip add'},'+ เลือกไฟล์ PDF',pf),e?null:pfl),
     h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},
       h('button',{class:'pri',onclick:submit},e?'บันทึกการแก้ไข':'เพิ่มงาน'),
-      e?h('button',{onclick:()=>{editId=null;renderJobs()}},'ยกเลิก'):null),
+      e?h('button',{onclick:()=>{editId=null;renderJobs()}},'ยกเลิก'):(prefillStart?h('button',{onclick:()=>{prefillStart=null;renderJobs()}},'ล้างวันที่'):null)),
     h('div',{class:'small'},'นับเฉพาะวันจันทร์–ศุกร์ ยังไม่หักวันหยุดนักขัตฤกษ์')));
   // Timeline
   const card=j=>{
@@ -1049,7 +1110,7 @@ function renderJobs(){
         :`เตือน ${fmtD(due)} (ก่อน ${r.n} วันทำงาน)${st==='soon'?` · อีก ${lf} วันทำงาน`:''}`;
       return h('button',{class:'chip '+st,title:'กดเพื่อสลับ ส่งแล้ว / ยังไม่ส่ง',onclick:()=>{r.done=!r.done;saveJob(j)}},txt);
     });
-    return h('div',{class:'tl'},
+    return h('div',{class:'tl','data-job':j.id},
       h('div',{class:'tld'},h('div',{class:'dd'},String(d.getDate())),h('div',{},`${TH_S[d.getMonth()]} ${d.getFullYear()}`)),
       h('div',{class:'tlb'},
         h('div',{class:'tlh'},h('b',{},j.name),h('span',{class:'tag'},j.start>t?`อีก ${left} วันทำงาน`:(j.start===t?'เริ่มวันนี้':((j.end||j.start)>=t?'กำลังดำเนินการ':'จบแล้ว')))),
