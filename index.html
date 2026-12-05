@@ -163,6 +163,19 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .chip.soon{background:#f59e0b1f;border-color:#f59e0b}
 .chip.done{background:#16a34a1a;border-color:#16a34a;color:#16a34a}
 .att{display:inline-flex;gap:2px}
+.chip.pv{background:var(--jacc);color:#fff;border-color:var(--jacc)}
+#mdl.pdfv{padding:0;align-items:stretch;justify-content:stretch}
+.pdfv-box{background:var(--card);width:100%;height:100%;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
+@media (min-width:900px){#mdl.pdfv{padding:16px;align-items:center;justify-content:center}.pdfv-box{width:min(980px,100%);height:min(94vh,1100px);border-radius:12px;padding:10px}}
+.pdfv-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-bottom:8px}
+.pdfv-t{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:700px){.pdfv-t{flex:1 1 auto}}
+.pdfv-bar button,.pdfv-bar .btn{min-height:36px;padding:4px 12px}
+.pdfv-z{min-width:40px;text-align:center}
+.pdfv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#525659;border-radius:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));text-align:center}
+.pdfv-pg{display:block;margin:0 auto;background:#fff;box-shadow:0 2px 8px #0006;max-width:none}
+.pdfv-n{color:#ddd;font-size:11px;margin:4px 0 12px}
+.pdfv-if{width:100%;height:100%;border:0;background:#fff}
 .chip.pdf{border-color:var(--jacc);color:var(--jacc);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.add{border-style:dashed;color:var(--mute)}
 .qno{font-size:13px;font-weight:600;color:var(--jacc)}
@@ -1049,23 +1062,64 @@ function attachRow(j){
   return h('div',{class:'chips'},
     jobFiles(j.id).map(f=>h('span',{class:'att'},
       h('button',{class:'chip pdf',onclick:()=>viewPdf(f)},'PDF: '+f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
+      h('button',{class:'chip pv',title:'Preview',onclick:()=>viewPdf(f)},'👁 Preview'),
       h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
     h('label',{class:'chip add'},'+ แนบ PDF',fin));
 }
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfjsP=null;
+function loadPdfJs(){
+  if(!pdfjsP)pdfjsP=new Promise((ok,no)=>{
+    const sc=document.createElement('script');sc.src=PDFJS+'pdf.min.js';
+    sc.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok(pdfjsLib)};
+    sc.onerror=()=>{pdfjsP=null;no(new Error('load'))};document.head.append(sc);
+  });
+  return pdfjsP;
+}
 async function viewPdf(f){
   if(!f.url){toast('ไฟล์นี้ยังไม่ได้ซิงก์มาที่เครื่องนี้');return}
-  const blob=await (await fetch(f.url)).blob();
+  previewPdf(f.name,await (await fetch(f.url)).blob());
+}
+async function previewPdf(name,blob){
   const u=URL.createObjectURL(blob);
-  const m=h('div',{id:'mdl'});
-  const close=()=>{m.remove();URL.revokeObjectURL(u)};
-  m.append(h('div',{style:'background:var(--card);padding:12px;border-radius:12px;width:min(900px,100%);height:min(92vh,1000px);display:flex;flex-direction:column;gap:8px'},
-    h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},
-      h('b',{style:'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},f.name),
-      h('a',{class:'btn',href:u,target:'_blank',rel:'noopener'},'เปิดเต็มจอ'),
-      h('a',{class:'btn',href:u,download:f.name},'ดาวน์โหลด'),
-      h('button',{onclick:close},'ปิด')),
-    h('iframe',{src:u,title:f.name,style:'flex:1;width:100%;border:1px solid var(--line);border-radius:6px;background:#fff'})));
+  const m=h('div',{id:'mdl',class:'pdfv'});
+  const info=h('span',{class:'small'},'กำลังโหลด…');
+  const body=h('div',{class:'pdfv-body'});
+  let zoom=1,doc=null,gen=0;
+  const close=()=>{gen++;m.remove();URL.revokeObjectURL(u);if(doc)doc.destroy();document.removeEventListener('keydown',esc)};
+  const esc=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',esc);
+  const zl=h('span',{class:'small pdfv-z'},'100%');
+  const render=async()=>{
+    const my=++gen;body.textContent='';zl.textContent=Math.round(zoom*100)+'%';
+    const W=Math.max(200,body.clientWidth-16),dpr=Math.min(window.devicePixelRatio||1,3);
+    for(let i=1;i<=doc.numPages;i++){
+      if(my!==gen)return;
+      const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),sc=W/v0.width*zoom,v=pg.getViewport({scale:sc*dpr});
+      const cv=h('canvas',{class:'pdfv-pg'});cv.width=v.width;cv.height=v.height;cv.style.width=(v.width/dpr)+'px';
+      body.append(cv,h('div',{class:'pdfv-n'},`หน้า ${i} / ${doc.numPages}`));
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
+    }
+  };
+  m.append(h('div',{class:'pdfv-box'},
+    h('div',{class:'pdfv-bar'},
+      h('b',{class:'pdfv-t'},name),info,
+      h('button',{onclick:()=>{if(doc&&zoom>0.5){zoom-=0.25;render()}}},'−'),zl,
+      h('button',{onclick:()=>{if(doc&&zoom<3){zoom+=0.25;render()}}},'+'),
+      h('a',{class:'btn',href:u,target:'_blank',rel:'noopener'},'เปิดในแอปอื่น'),
+      h('a',{class:'btn',href:u,download:name},'ดาวน์โหลด'),
+      h('button',{class:'pri',onclick:close},'ปิด')),
+    body));
+  m.onclick=e=>{if(e.target===m)close()};
   document.body.append(m);
+  try{
+    const lib=await loadPdfJs();
+    doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    info.textContent=doc.numPages+' หน้า';await render();
+  }catch(e){
+    info.textContent='';
+    body.replaceChildren(h('iframe',{src:u,title:name,class:'pdfv-if'}));
+    if(String(e&&e.name)==='PasswordException')toast('PDF มีรหัสผ่าน เปิดในแอปอื่นแทน');
+  }
 }
 function renderJobs(){
   const root=document.getElementById('jobs');if(!root||root.style.display!=='block')return;
@@ -1091,8 +1145,8 @@ function renderJobs(){
   const nt=h('input',{placeholder:'หมายเหตุ (ถ้ามี)'});nt.value=e?(e.note||''):'';
   const qn=h('input',{placeholder:'เช่น QT-2026-0123'});qn.value=e?(e.qno||''):'';
   const pf=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
-  const pfl=h('span',{class:'small'},'ยังไม่ได้เลือกไฟล์');
-  pf.onchange=()=>{pfl.textContent=pf.files.length?[...pf.files].map(f=>f.name).join(', '):'ยังไม่ได้เลือกไฟล์'};
+  const pfl=h('span',{class:'small chips'},'ยังไม่ได้เลือกไฟล์');
+  pf.onchange=()=>{pfl.replaceChildren(...(pf.files.length?[...pf.files].map(f=>h('span',{class:'att'},h('span',{class:'chip pdf'},f.name),h('button',{class:'chip pv',type:'button',onclick:()=>previewPdf(f.name,f)},'👁 Preview'))):['ยังไม่ได้เลือกไฟล์']))};
   const submit=async()=>{
     if(!nm.value.trim()||!sd.value){toast('ใส่ชื่องานและวันเริ่มงาน');return}
     const ns=new Set();if(c10.checked)ns.add(10);if(c7.checked)ns.add(7);
