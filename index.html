@@ -1003,7 +1003,7 @@ function renderJobs(){
   root.append(h('div',{class:'jcard '+(al.length?'al':'ok')},
     h('b',{},al.length?`ถึงกำหนดส่ง Worker list (${al.length})`:'ยังไม่มีงานที่ถึงกำหนดส่ง Worker list'),
     ...al.map(({j,r,due})=>h('div',{class:'alrow'},
-      h('div',{},h('b',{},j.name),j.qno?` · QT ${j.qno}`:'',` · เริ่ม ${fmtD(j.start)} · ครบกำหนดส่ง ${fmtD(due)} (ก่อน ${r.n} วันทำงาน)`),
+      h('div',{},h('b',{},j.name),j.qno?` · ${j.qno}`:'',` · เริ่ม ${fmtD(j.start)} · ครบกำหนดส่ง ${fmtD(due)} (ก่อน ${r.n} วันทำงาน)`),
       h('button',{class:'pri',onclick:()=>{r.done=true;saveJob(j)}},'ส่งแล้ว')))));
   // ฟอร์มเพิ่ม/แก้ไข
   const e=editId?jobs.find(x=>x.id===editId):null;
