@@ -167,25 +167,34 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .chip.add{border-style:dashed;color:var(--mute)}
 .qno{font-size:13px;font-weight:600;color:var(--jacc)}
 #mdl a.btn{text-decoration:none;display:inline-flex;align-items:center}
-.cal-nav{display:flex;gap:8px;align-items:center}
-.cal-nav b{flex:1;text-align:center}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
-.cal-h{font-size:11px;color:var(--mute);text-align:center;padding:2px 0;font-weight:600}
-.cal-c{min-height:84px;border:1px solid var(--line);border-radius:5px;padding:3px;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden;background:var(--card);min-width:0}
-.cal-c:hover{border-color:var(--jacc)}
-.cal-c.empty{border:none;background:none;cursor:default}
-.cal-c.we{background:var(--wk)}
-.cal-c.today{outline:2px solid var(--jacc);outline-offset:-2px}
-.cal-d{font-size:12px;font-weight:600}
-.cal-j,.cal-r{font:inherit;font-size:10.5px;line-height:1.35;padding:1px 4px;border-radius:3px;border:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0;cursor:pointer;width:100%}
-.cal-j{background:var(--jacc);color:#fff}
-.cal-j.st{font-weight:700}
+.mini-cal{max-width:340px}
+.cal-nav{display:flex;gap:4px;align-items:center}
+.cal-nav b{flex:1;text-align:center;font-size:14px}
+.cal-nav button{padding:2px 8px;min-height:28px;font-size:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-h{font-size:10px;color:var(--mute);text-align:center;font-weight:600}
+.cal-c{font:inherit;height:36px;min-height:0;padding:2px 0;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;cursor:pointer;font-size:12px}
+.cal-c:hover{border-color:var(--line)}
+.cal-c.empty{cursor:default}
+.cal-c.we span{color:var(--mute)}
+.cal-c.has{background:color-mix(in srgb,var(--jacc) 12%,transparent)}
+.cal-c.today{border-color:var(--jacc);font-weight:700}
+.cal-c.sel{background:var(--jacc);color:#fff}.cal-c.sel span{color:#fff}
+.cal-dots{display:flex;gap:2px;height:5px}
+.cal-dots i,.cal-leg i{width:5px;height:5px;border-radius:50%;display:inline-block}
+.dj{background:var(--jacc)}.ddue{background:#dc2626}.dsoon{background:#f59e0b}.dwait{background:#94a3b8}.ddone{background:#16a34a}
+.cal-c.sel .dj{background:#fff}
+.cal-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--mute)}
+.cal-leg span{display:inline-flex;align-items:center;gap:4px}
+.cal-det{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:6px}
+.cal-j,.cal-r,.cal-add{font:inherit;font-size:12px;padding:4px 8px;border-radius:5px;text-align:left;min-height:0;cursor:pointer}
+.cal-j{background:var(--jacc);color:#fff;border:none}
 .cal-r{background:transparent;border:1px solid var(--line);color:var(--ink)}
-.cal-r.due{border-color:#dc2626;color:#dc2626;font-weight:700;background:#dc26261a}
-.cal-r.soon{border-color:#f59e0b;background:#f59e0b1f}
+.cal-r.due{border-color:#dc2626;color:#dc2626;font-weight:700}
+.cal-r.soon{border-color:#f59e0b}
 .cal-r.done{border-color:#16a34a;color:#16a34a}
+.cal-add{border:1px dashed var(--jacc);color:var(--jacc);background:none}
 .tl.flash .tlb{outline:3px solid var(--jacc);outline-offset:1px}
-@media (max-width:600px){.cal-c{min-height:62px;padding:2px}.cal-j,.cal-r{font-size:9.5px;padding:0 3px}.cal{gap:2px}}
 th.d .jst{font-size:11px;color:var(--jacc);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 6px 0}
 @media (max-width:600px){
  #tabs{padding:4px 8px 0}
@@ -997,33 +1006,42 @@ function focusJob(id){
   const el=document.querySelector(`[data-job="${id}"]`);
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}
 }
+let calSel=null;
 function calendarCard(){
   if(!calView){const n=new Date();calView=new Date(n.getFullYear(),n.getMonth(),1)}
   const y=calView.getFullYear(),m=calView.getMonth(),n=new Date(y,m+1,0).getDate(),t=todayKey();
+  const itemsOf=k=>{const out=[];
+    for(const j of jobs){
+      if(k>=j.start&&k<=(j.end||j.start))out.push({t:'j',j,st:k===j.start});
+      for(const r of (j.rem||[])){const[st,due]=remState(j,r);if(due===k)out.push({t:'r',j,r,st})}
+    }return out};
   const grid=h('div',{class:'cal'},TH_D.map(d=>h('div',{class:'cal-h'},d)));
   for(let i=0;i<new Date(y,m,1).getDay();i++)grid.append(h('div',{class:'cal-c empty'}));
   for(let d=1;d<=n;d++){
-    const k=key(y,m,d),dw=new Date(y,m,d).getDay(),items=[];
-    for(const j of jobs){
-      if(k>=j.start&&k<=(j.end||j.start))
-        items.push(h('button',{class:'cal-j'+(k===j.start?' st':''),title:j.name+(j.qno?' · '+j.qno:''),onclick:ev=>{ev.stopPropagation();focusJob(j.id)}},(k===j.start?'▶ ':'')+j.name));
-      for(const r of (j.rem||[])){
-        const[st,due]=remState(j,r);
-        if(due===k)items.push(h('button',{class:'cal-r '+st,title:`ส่ง Worker list: ${j.name} (ก่อน ${r.n} วันทำงาน)`,onclick:ev=>{ev.stopPropagation();focusJob(j.id)}},`WL ${r.n}: ${j.name}`));
-      }
-    }
-    grid.append(h('div',{class:'cal-c'+(dw===0||dw===6?' we':'')+(k===t?' today':''),title:'กดเพื่อเพิ่มงานที่เริ่มวันนี้',
-      onclick:()=>{editId=null;prefillStart=k;renderJobs();const f=document.getElementById('jform');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})}},
-      h('div',{class:'cal-d'},String(d)),items));
+    const k=key(y,m,d),dw=new Date(y,m,d).getDay(),it=itemsOf(k);
+    const dots=h('div',{class:'cal-dots'});
+    if(it.some(x=>x.t==='j'))dots.append(h('i',{class:'dj'}));
+    for(const c of ['due','soon','wait','done'])if(it.some(x=>x.t==='r'&&x.st===c))dots.append(h('i',{class:'d'+c}));
+    grid.append(h('button',{class:'cal-c'+(dw===0||dw===6?' we':'')+(k===t?' today':'')+(k===calSel?' sel':'')+(it.some(x=>x.t==='j')?' has':''),
+      onclick:()=>{calSel=calSel===k?null:k;renderJobs()}},h('span',{},String(d)),dots));
   }
-  return h('div',{class:'jcard'},
+  let det=null;
+  if(calSel&&calSel.slice(0,7)===key(y,m,1).slice(0,7)){
+    const it=itemsOf(calSel);
+    det=h('div',{class:'cal-det'},
+      h('div',{class:'small'},fmtD(calSel)),
+      it.length?it.map(x=>h('button',{class:x.t==='j'?'cal-j':'cal-r '+x.st,onclick:()=>focusJob(x.j.id)},
+        x.t==='j'?(x.st?'▶ เริ่ม: ':'ทำงาน: ')+x.j.name+(x.j.qno?' · '+x.j.qno:''):`ส่ง Worker list (${x.r.n} วันทำงาน): ${x.j.name}`)):h('div',{class:'small'},'ไม่มีงานวันนี้'),
+      h('button',{class:'cal-add',onclick:()=>{editId=null;prefillStart=calSel;renderJobs();const f=document.getElementById('jform');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})}},'+ เพิ่มงานเริ่มวันนี้'));
+  }
+  return h('div',{class:'jcard mini-cal'},
     h('div',{class:'cal-nav'},
       h('button',{onclick:()=>{calView=new Date(y,m-1,1);renderJobs()}},'◀'),
-      h('b',{},`ปฏิทินงาน ${TH_M[m]} ${y}`),
+      h('b',{},`${TH_M[m]} ${y}`),
       h('button',{onclick:()=>{calView=new Date(y,m+1,1);renderJobs()}},'▶'),
-      h('button',{onclick:()=>{calView=null;renderJobs()}},'เดือนนี้')),
-    grid,
-    h('div',{class:'small'},'แถบน้ำเงิน = ช่วงทำงาน · WL = วันครบกำหนดส่ง Worker list (แดง ถึงกำหนด · ส้ม ใกล้ถึง · เขียว ส่งแล้ว) · กดวันว่างเพื่อเพิ่มงานที่เริ่มวันนั้น'));
+      h('button',{onclick:()=>{calView=null;calSel=null;renderJobs()}},'วันนี้')),
+    grid,det,
+    h('div',{class:'cal-leg'},h('span',{},h('i',{class:'dj'}),'งาน'),h('span',{},h('i',{class:'ddue'}),'ถึงกำหนดส่ง WL'),h('span',{},h('i',{class:'dsoon'}),'ใกล้ถึง'),h('span',{},h('i',{class:'dwait'}),'รอ'),h('span',{},h('i',{class:'ddone'}),'ส่งแล้ว')));
 }
 function attachRow(j){
   const fin=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
