@@ -1239,6 +1239,7 @@ function askPassword(){
     const pw=h('input',{type:'password',placeholder:mode==='setup'?'ตั้งรหัสผ่านเอกสาร (อย่างน้อย 6 ตัว)':'รหัสผ่านเอกสาร',autocomplete:'off'});
     const pw2=mode==='setup'?h('input',{type:'password',placeholder:'ยืนยันรหัสผ่านอีกครั้ง',autocomplete:'off'}):null;
     const kfIn=mode==='login'?h('input',{type:'file',accept:'application/json,.json'}):null;
+    const alwaysCb=mode==='unlock'?h('input',{type:'checkbox'}):null;
     const msg=h('div',{class:'small',style:'min-height:1.4em;line-height:1.4'});
     const ok=h('button',{type:'submit',class:'pri'},mode==='setup'?'ตั้งรหัสและเข้ารหัส':(mode==='login'?'เข้าสู่ระบบ':'ปลดล็อก'));
     const err=t=>{msg.style.color='#dc2626';msg.textContent=t};
@@ -1276,6 +1277,7 @@ function askPassword(){
         try{good=new TextDecoder().decode(await aesDec(key,meta.check))==='pdfkey-ok'}catch{}
         if(good){
           if(mode==='login'){if(!kfAlways())localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()))}
+          if(alwaysCb&&alwaysCb.checked){localStorage.setItem('kfAlways','1');localStorage.removeItem('kfSecret');toast('ต่อไปต้องแนบไฟล์คีย์ JSON ทุกครั้งที่ปลดล็อก')}
           pdfKey=key;pdfKeySalt=meta.salt;pwOk();done(key);return;
         }
         const r=pwFail();pw.value='';
@@ -1289,7 +1291,9 @@ function askPassword(){
         :(mode==='login'?(kfAlways()?'ตั้งค่าไว้ให้แนบไฟล์คีย์ทุกครั้ง — เลือกไฟล์คีย์ JSON แล้วใส่รหัสผ่านเอกสาร':'เครื่องนี้ยังไม่ได้เข้าสู่ระบบเอกสาร (หรือออกจากระบบอัตโนมัติครบรอบที่ตั้งไว้) — เลือกไฟล์คีย์ JSON แล้วใส่รหัสผ่านเอกสาร')
         :'ต้องใส่รหัสเพื่อเปิดดูหรือแนบไฟล์ PDF (ใส่ผิดได้ 5 ครั้ง แล้วระบบจะล็อกชั่วคราว)')),
       kfIn?h('label',{class:'small'},'ไฟล์คีย์ JSON',kfIn):null,
-      pw,pw2,msg,
+      pw,pw2,
+      alwaysCb?h('label',{class:'small',style:'display:flex;gap:6px;align-items:center'},alwaysCb,'ต้องแนบไฟล์คีย์ทุกครั้ง (เริ่มครั้งหน้า)'):null,
+      msg,
       h('div',{style:'display:flex;gap:8px'},ok,h('button',{type:'button',onclick:()=>done(null)},'ยกเลิก')));
     m.append(form);document.body.append(m);setTimeout(()=>pw.focus(),50);
   });
