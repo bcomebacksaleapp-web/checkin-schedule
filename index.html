@@ -168,6 +168,7 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .pdir{border:1px solid var(--line);border-left:4px solid #2563eb;border-radius:8px;padding:6px 8px;min-width:0}
 .pdir.in{border-left-color:#0d9488}
 .pdir.in .chip.pv{background:#0d9488;border-color:#0d9488}
+.chip.pv.off,.pdir.in .chip.pv.off{background:#cbd5e1;border-color:#cbd5e1;color:#64748b;cursor:not-allowed}
 .pdir.in .chip.pdf{border-color:#0d9488;color:#0d9488}
 .pdir-h{font-size:13px}
 .pdir .att{display:flex;flex-wrap:wrap;gap:4px;width:100%;padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -1109,7 +1110,7 @@ function attachRow(j){
       h('div',{class:'chips'},
         fs.map(f=>h('span',{class:'att'},
           h('button',{class:'chip pdf'+(f.verifiedAt?' ok':''),onclick:()=>viewPdf(f)},(f.verifiedAt?'✅ ':'')+(f.url?'':'🔒 ')+f.name+(f.url?` (${Math.max(1,Math.round(f.size/1024))} KB)`:' (ไฟล์อยู่เครื่องอื่น)')),
-          h('button',{class:'chip pv',title:'Preview',onclick:()=>viewPdf(f)},'👁 Preview'),
+          h('button',{class:'chip pv'+(f.url?'':' off'),title:f.url?'Preview':'ไฟล์อยู่เครื่องอื่น — เปิดดูได้บนเครื่องที่แนบ',onclick:()=>viewPdf(f)},'👁 Preview'),
           f.verifiedAt
             ?h('button',{class:'chip vf on',title:'ตรวจแล้วเมื่อ '+new Date(f.verifiedAt).toLocaleString('th-TH')+' — กดเพื่อยกเลิก',onclick:async()=>{if(!confirm('ยกเลิกสถานะ Verified ของ '+f.name+'?'))return;f.verifiedAt=0;await saveFile(f)}},'✅ Verified')
             :h('button',{class:'chip vf',title:'กดเมื่อตรวจเอกสารนี้แล้ว',onclick:async()=>{f.verifiedAt=Date.now();await saveFile(f);toast('✅ Verified: '+f.name)}},'☐ Verify'),
