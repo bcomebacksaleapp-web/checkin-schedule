@@ -1079,6 +1079,11 @@ function sessionBar(){
   const next=t?new Date(t+d*864e5).toLocaleDateString('th-TH-u-ca-gregory',{day:'numeric',month:'short',year:'numeric'}):'-';
   return h('div',{class:'facbar sess'},h('span',{},'🔒 ออกจากระบบอัตโนมัติทุก'),sel,num,unit,
     h('span',{class:'small'},'ครั้งถัดไป '+next),
+    h('label',{class:'small',style:'display:flex;gap:6px;align-items:center'},
+      Object.assign(h('input',{type:'checkbox',onchange:e=>{
+        if(e.target.checked){localStorage.setItem('kfAlways','1');localStorage.removeItem('kfSecret');toast('ต่อไปต้องแนบไฟล์คีย์ JSON ทุกครั้งที่ปลดล็อก')}
+        else{localStorage.removeItem('kfAlways');toast('ปิดแล้ว — เครื่องนี้จะจำไฟล์คีย์ตั้งแต่การเข้าสู่ระบบครั้งถัดไป')}}}),{checked:kfAlways()}),
+      'ต้องแนบไฟล์คีย์ทุกครั้ง'),
     h('button',{onclick:()=>{pdfKey=null;unlockedRefresh()}},'🔒 ล็อกตอนนี้'));
 }
 let calSel=null,facF=localStorage.getItem('jobFacF')||'';
@@ -1178,6 +1183,7 @@ async function aesEnc(key,buf){const iv=crypto.getRandomValues(new Uint8Array(12
 const aesDec=(key,o)=>crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct));
 const keyMeta=()=>{const c=cache.find(x=>x.key==='jf:_pdfkey');return c&&c.data&&!c.data.deleted?c.data:null};
 // ความลับจากไฟล์คีย์เก็บเฉพาะเครื่องนี้ (localStorage — ไม่ซิงก์ ไม่อยู่ในไฟล์สำรอง) และหมดอายุทุก 1 เดือน
+const kfAlways=()=>localStorage.getItem('kfAlways')==='1';
 const kfLocal=()=>{try{return JSON.parse(localStorage.getItem('kfSecret')||'null')}catch{return null}};
 const autoDays=()=>{const d=+localStorage.getItem('autoLogoutDays');return d>=1&&d<=365?Math.round(d):30};
 const loginExpired=()=>{const t=+localStorage.getItem('pwLoginAt');return !!t&&Date.now()-t>autoDays()*864e5};
@@ -1225,7 +1231,7 @@ function askPassword(){
     let meta=keyMeta();
     const local=kfLocal();
     if(meta&&local&&local.kid!==meta.kid){localStorage.removeItem('kfSecret')} // ไฟล์คีย์เดิมไม่ตรงกับระบบบน cloud
-    const kfOk=!!(meta&&kfLocal()&&kfLocal().kid===meta.kid);
+    const kfOk=!kfAlways()&&!!(meta&&kfLocal()&&kfLocal().kid===meta.kid);
     const mode=!meta?'setup':(kfOk?'unlock':'login');
     if(mode==='setup'&&pushFile&&!sync.last){toast('กำลังเชื่อมต่อ cloud — รอสักครู่แล้วลองใหม่ (กันตั้งรหัสซ้ำซ้อนกับเครื่องอื่น)');return resolve(null)}
     const m=h('div',{id:'mdl'});let timer=null;
@@ -1247,7 +1253,7 @@ function askPassword(){
           const salt=b64(crypto.getRandomValues(new Uint8Array(16))),kid=b64(crypto.getRandomValues(new Uint8Array(9))),secret=b64(crypto.getRandomValues(new Uint8Array(32)));
           const key=await deriveKey(pw.value,salt,secret);
           await saveFile({id:'_pdfkey',jobId:'_meta',name:'_pdfkey',size:0,salt,kid,check:await aesEnc(key,new TextEncoder().encode('pdfkey-ok'))});
-          localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()));
+          if(!kfAlways())localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()));
           pdfKey=key;pdfKeySalt=salt;pwOk();
           const kf={type:'checkin-pdf-key',version:1,kid,secret,created:new Date().toISOString(),note:'เก็บไฟล์นี้เป็นความลับ ใช้คู่กับรหัสผ่านเอกสารเพื่อเข้าใช้บนเครื่องอื่น ห้ามอัปโหลดขึ้น GitHub'};
           downloadKeyFile(kf);
@@ -1269,7 +1275,7 @@ function askPassword(){
         const key=await deriveKey(pw.value,meta.salt,secret);let good=false;
         try{good=new TextDecoder().decode(await aesDec(key,meta.check))==='pdfkey-ok'}catch{}
         if(good){
-          if(mode==='login'){localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()))}
+          if(mode==='login'){if(!kfAlways())localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()))}
           pdfKey=key;pdfKeySalt=meta.salt;pwOk();done(key);return;
         }
         const r=pwFail();pw.value='';
@@ -1280,7 +1286,7 @@ function askPassword(){
       h('b',{},mode==='setup'?'🔐 ตั้งรหัสผ่านเอกสาร PDF':(mode==='login'?'🔐 เข้าสู่ระบบเอกสาร PDF':'🔐 ใส่รหัสผ่านเอกสาร')),
       h('div',{class:'small',style:'line-height:1.5'},mode==='setup'
         ?'ไฟล์ PDF (PO / Quotation) จะถูกเข้ารหัสก่อนบันทึกและก่อนขึ้น cloud ระบบจะสร้าง "ไฟล์คีย์ JSON" ให้ดาวน์โหลด ต้องใช้คู่กับรหัสผ่านทุกเครื่อง ⚠️ ถ้าลืมรหัสหรือไฟล์คีย์หาย กู้ไฟล์ไม่ได้'
-        :(mode==='login'?'เครื่องนี้ยังไม่ได้เข้าสู่ระบบเอกสาร (หรือออกจากระบบอัตโนมัติครบรอบที่ตั้งไว้) — เลือกไฟล์คีย์ JSON แล้วใส่รหัสผ่านเอกสาร'
+        :(mode==='login'?(kfAlways()?'ตั้งค่าไว้ให้แนบไฟล์คีย์ทุกครั้ง — เลือกไฟล์คีย์ JSON แล้วใส่รหัสผ่านเอกสาร':'เครื่องนี้ยังไม่ได้เข้าสู่ระบบเอกสาร (หรือออกจากระบบอัตโนมัติครบรอบที่ตั้งไว้) — เลือกไฟล์คีย์ JSON แล้วใส่รหัสผ่านเอกสาร')
         :'ต้องใส่รหัสเพื่อเปิดดูหรือแนบไฟล์ PDF (ใส่ผิดได้ 5 ครั้ง แล้วระบบจะล็อกชั่วคราว)')),
       kfIn?h('label',{class:'small'},'ไฟล์คีย์ JSON',kfIn):null,
       pw,pw2,msg,
