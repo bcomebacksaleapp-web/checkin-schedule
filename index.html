@@ -175,8 +175,9 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .pdfv-box{background:var(--card);width:100%;height:100%;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
 @media (min-width:900px){#mdl.pdfv{padding:16px;align-items:center;justify-content:center}.pdfv-box{width:min(980px,100%);height:min(94vh,1100px);border-radius:12px;padding:10px}}
 .pdfv-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-bottom:8px}
-.pdfv-t{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (min-width:700px){.pdfv-t{flex:1 1 auto}}
+.pdfv-t{flex:1 1 calc(100% - 90px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfv-bar>*{order:2}.pdfv-bar>.pdfv-t{order:0}.pdfv-bar>.pri{order:1}
+@media (min-width:700px){.pdfv-t{flex:1 1 auto}.pdfv-bar>.pri{order:3}}
 .pdfv-bar button,.pdfv-bar .btn{min-height:36px;padding:4px 12px}
 .pdfv-z{min-width:40px;text-align:center}
 .pdfv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#525659;border-radius:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));text-align:center}
