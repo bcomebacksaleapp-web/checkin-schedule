@@ -718,11 +718,12 @@ async function repairPhotos(show){
   if(show||ok)toast(`ดึงรูปจาก cloud ${ok}/${miss.length} วัน`+(ok<miss.length?' (บางวันยังไม่มีรูปบน cloud — กดสำรองจากเครื่องที่มีรูป)':''));
   return ok;
 }
-function syncColl(db,uid,name,type,pre,onCh){
+function syncColl(db,uid,name,type,pre,onCh,localOnly=[]){
   const col=db.collection('users').doc(uid).collection(name);
   const push=async o=>{
     try{
       const d=JSON.parse(JSON.stringify(o));
+      for(const k of localOnly)delete d[k]; // ฟิลด์ที่เก็บเฉพาะเครื่องนี้ ไม่ขึ้น cloud
       if(JSON.stringify(d).length>950000){toast('"'+(o.name||o.id)+'" ใหญ่เกิน ~0.9MB — เก็บไว้เฉพาะเครื่องนี้ ไม่ซิงก์ขึ้น cloud');return}
       await withTimeout(col.doc(o.id).set(d));
     }catch(e){sync.err=fbMsg(e);updSync()}
@@ -732,7 +733,10 @@ function syncColl(db,uid,name,type,pre,onCh){
     let ch=false;
     for(const c of snap.docChanges()){
       const d=c.doc.data(),lc=cache.find(x=>x.key===pre+d.id),l=lc&&lc.data;
+      const onCloud=localOnly.filter(k=>d[k]);
+      for(const k of localOnly){if(l&&l[k]&&!d[k])d[k]=l[k]} // คงไฟล์ในเครื่องไว้
       if(!l||(d.updatedAt||0)>(l.updatedAt||0)){await putCache({key:pre+d.id,type,lat:0,lng:0,data:d});ch=true}
+      if(onCloud.length&&!snap.metadata.fromCache)push(d); // ลบเนื้อไฟล์เก่าที่เคยขึ้น cloud ออก
       else if((l.updatedAt||0)>(d.updatedAt||0)&&!snap.metadata.fromCache)push(l);
     }
     if(first&&!snap.metadata.fromCache){
@@ -781,7 +785,7 @@ function startSync(user){
   };
   if(unsubJ)unsubJ();if(unsubF)unsubF();
   [pushJob,unsubJ]=syncColl(db,user.uid,'jobs','job','j:',()=>{loadJobs();renderJobs();updBadge();laterRender()});
-  [pushFile,unsubF]=syncColl(db,user.uid,'files','jfile','jf:',()=>renderJobs());
+  [pushFile,unsubF]=syncColl(db,user.uid,'files','jfile','jf:',()=>renderJobs(),['url']); // ตัว PDF อยู่เฉพาะเครื่อง
   if(unsub)unsub();
   let first=true,gotServer=false;
   setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=fbMsg({code:'timeout',message:'โหลดข้อมูลจาก cloud ไม่ได้ภายใน 20 วินาที'});updSync();toast(sync.err)}},20000);
@@ -1104,7 +1108,7 @@ function attachRow(j){
       h('div',{class:'pdir-h'},h('b',{},(d==='out'?'📤 ':'📥 ')+PDIR[d].t),h('span',{class:'small'},` (${fs.length})`+(fs.length?` · ✅ ${fs.filter(f=>f.verifiedAt).length}/${fs.length}`:''))),
       h('div',{class:'chips'},
         fs.map(f=>h('span',{class:'att'},
-          h('button',{class:'chip pdf'+(f.verifiedAt?' ok':''),onclick:()=>viewPdf(f)},(f.verifiedAt?'✅ ':'')+f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
+          h('button',{class:'chip pdf'+(f.verifiedAt?' ok':''),onclick:()=>viewPdf(f)},(f.verifiedAt?'✅ ':'')+(f.url?'':'🔒 ')+f.name+(f.url?` (${Math.max(1,Math.round(f.size/1024))} KB)`:' (ไฟล์อยู่เครื่องอื่น)')),
           h('button',{class:'chip pv',title:'Preview',onclick:()=>viewPdf(f)},'👁 Preview'),
           f.verifiedAt
             ?h('button',{class:'chip vf on',title:'ตรวจแล้วเมื่อ '+new Date(f.verifiedAt).toLocaleString('th-TH')+' — กดเพื่อยกเลิก',onclick:async()=>{if(!confirm('ยกเลิกสถานะ Verified ของ '+f.name+'?'))return;f.verifiedAt=0;await saveFile(f)}},'✅ Verified')
@@ -1125,7 +1129,7 @@ function loadPdfJs(){
   return pdfjsP;
 }
 async function viewPdf(f){
-  if(!f.url){toast('ไฟล์นี้ยังไม่ได้ซิงก์มาที่เครื่องนี้');return}
+  if(!f.url){toast('ตัวไฟล์ PDF เก็บไว้เฉพาะเครื่องที่แนบ — เปิดดูได้บนเครื่องนั้น');return}
   previewPdf(f.name,await (await fetch(f.url)).blob());
 }
 async function previewPdf(name,blob){

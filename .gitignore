@@ -1,12 +1,3 @@
-# Sensitive documents (PO / Quotation / customer files) stay local only - never commit
+# ตัวไฟล์ PDF (PO / Quotation) เก็บเฉพาะในเครื่อง ห้ามขึ้น GitHub
 *.pdf
 *.PDF
-# App data exports / backups
-*.json
-!manifest.webmanifest
-backup*/
-data/
-# Screenshots and test output
-*.jpg
-*.jpeg
-iphone-test/
