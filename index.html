@@ -163,6 +163,13 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .chip.soon{background:#f59e0b1f;border-color:#f59e0b}
 .chip.done{background:#16a34a1a;border-color:#16a34a;color:#16a34a}
 .att{display:inline-flex;gap:2px}
+.pdirs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+@media (max-width:700px){.pdirs{grid-template-columns:1fr}}
+.pdir{border:1px solid var(--line);border-left:4px solid #2563eb;border-radius:8px;padding:6px 8px;min-width:0}
+.pdir.in{border-left-color:#0d9488}
+.pdir.in .chip.pv{background:#0d9488;border-color:#0d9488}
+.pdir.in .chip.pdf{border-color:#0d9488;color:#0d9488}
+.pdir-h{font-size:13px}
 .chip.pv{background:var(--jacc);color:#fff;border-color:var(--jacc)}
 #mdl.pdfv{padding:0;align-items:stretch;justify-content:stretch}
 .pdfv-box{background:var(--card);width:100%;height:100%;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
@@ -1005,15 +1012,17 @@ async function saveFile(f){
   renderJobs();
 }
 const jobFiles=id=>cache.filter(c=>c.type==='jfile'&&c.data&&c.data.jobId===id&&!c.data.deleted).map(c=>c.data);
-async function addPdfs(jobId,files){
+const PDIR={out:{t:'BPC → Customer',s:'เอกสารที่ BPC ส่งให้ลูกค้า เช่น Quotation'},in:{t:'Customer → BPC',s:'เอกสารที่ลูกค้าส่งมา เช่น PO, Worker list form'}};
+const fDir=f=>f.dir==='in'?'in':'out';
+async function addPdfs(jobId,files,dir='out'){
   let n=0;
   for(const f of files){
     if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast(f.name+' ไม่ใช่ไฟล์ PDF');continue}
     if(f.size>15e6){toast('ไฟล์ '+f.name+' ใหญ่เกิน 15MB');continue}
     const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,name:f.name,size:f.size,url});n++;
+    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,dir,name:f.name,size:f.size,url});n++;
   }
-  if(n)toast(`แนบ PDF แล้ว ${n} ไฟล์`);
+  if(n)toast(`แนบ PDF (${PDIR[dir].t}) แล้ว ${n} ไฟล์`);
 }
 function focusJob(id){
   const el=document.querySelector(`[data-job="${id}"]`);
@@ -1057,14 +1066,21 @@ function calendarCard(){
     h('div',{class:'cal-leg'},h('span',{},h('i',{class:'dj'}),'งาน'),h('span',{},h('i',{class:'ddue'}),'ถึงกำหนดส่ง WL'),h('span',{},h('i',{class:'dsoon'}),'ใกล้ถึง'),h('span',{},h('i',{class:'dwait'}),'รอ'),h('span',{},h('i',{class:'ddone'}),'ส่งแล้ว')));
 }
 function attachRow(j){
-  const fin=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
-  fin.onchange=()=>addPdfs(j.id,[...fin.files]);
-  return h('div',{class:'chips'},
-    jobFiles(j.id).map(f=>h('span',{class:'att'},
-      h('button',{class:'chip pdf',onclick:()=>viewPdf(f)},'PDF: '+f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
-      h('button',{class:'chip pv',title:'Preview',onclick:()=>viewPdf(f)},'👁 Preview'),
-      h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
-    h('label',{class:'chip add'},'+ แนบ PDF',fin));
+  const all=jobFiles(j.id);
+  return h('div',{class:'pdirs'},['out','in'].map(d=>{
+    const fin=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
+    fin.onchange=()=>addPdfs(j.id,[...fin.files],d);
+    const fs=all.filter(f=>fDir(f)===d);
+    return h('div',{class:'pdir '+d},
+      h('div',{class:'pdir-h'},h('b',{},(d==='out'?'📤 ':'📥 ')+PDIR[d].t),h('span',{class:'small'},` (${fs.length})`)),
+      h('div',{class:'chips'},
+        fs.map(f=>h('span',{class:'att'},
+          h('button',{class:'chip pdf',onclick:()=>viewPdf(f)},f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
+          h('button',{class:'chip pv',title:'Preview',onclick:()=>viewPdf(f)},'👁 Preview'),
+          h('button',{class:'chip',title:'ย้ายไปอีกฝั่ง',onclick:async()=>{f.dir=d==='out'?'in':'out';await saveFile(f)}},'⇄'),
+          h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
+        h('label',{class:'chip add'},'+ แนบ PDF '+PDIR[d].t,fin)));
+  }));
 }
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
 let pdfjsP=null;
@@ -1144,9 +1160,13 @@ function renderJobs(){
   cu.value=e?(e.rem||[]).filter(r=>r.n!==7&&r.n!==10).map(r=>r.n).join(','):'';
   const nt=h('input',{placeholder:'หมายเหตุ (ถ้ามี)'});nt.value=e?(e.note||''):'';
   const qn=h('input',{placeholder:'เช่น QT-2026-0123'});qn.value=e?(e.qno||''):'';
-  const pf=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
-  const pfl=h('span',{class:'small chips'},'ยังไม่ได้เลือกไฟล์');
-  pf.onchange=()=>{pfl.replaceChildren(...(pf.files.length?[...pf.files].map(f=>h('span',{class:'att'},h('span',{class:'chip pdf'},f.name),h('button',{class:'chip pv',type:'button',onclick:()=>previewPdf(f.name,f)},'👁 Preview'))):['ยังไม่ได้เลือกไฟล์']))};
+  const pick={};
+  for(const d of ['out','in']){
+    const inp=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:'',hidden:''});
+    const lst=h('span',{class:'small chips'},'ยังไม่ได้เลือกไฟล์');
+    inp.onchange=()=>{lst.replaceChildren(...(inp.files.length?[...inp.files].map(f=>h('span',{class:'att'},h('span',{class:'chip pdf'},f.name),h('button',{class:'chip pv',type:'button',onclick:()=>previewPdf(f.name,f)},'👁 Preview'))):['ยังไม่ได้เลือกไฟล์']))};
+    pick[d]={inp,lst};
+  }
   const submit=async()=>{
     if(!nm.value.trim()||!sd.value){toast('ใส่ชื่องานและวันเริ่มงาน');return}
     const ns=new Set();if(c10.checked)ns.add(10);if(c7.checked)ns.add(7);
@@ -1156,8 +1176,8 @@ function renderJobs(){
     const j=e||{id:'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
     if(e&&e.start!==sd.value)rem.forEach(r=>r.done=false); // เปลี่ยนวันเริ่ม = เริ่มนับเตือนใหม่
     Object.assign(j,{name:nm.value.trim(),qno:qn.value.trim(),factory:fc.value.trim(),start:sd.value,end:ed.value||'',note:nt.value.trim(),rem});
-    const pend=[...pf.files];editId=null;prefillStart=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
-    if(pend.length)await addPdfs(j.id,pend);
+    const pend={out:[...pick.out.inp.files],in:[...pick.in.inp.files]};editId=null;prefillStart=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
+    for(const d of ['out','in'])if(pend[d].length)await addPdfs(j.id,pend[d],d);
   };
   root.append(calendarCard());
   root.append(h('div',{class:'jcard',id:'jform'},
@@ -1166,8 +1186,10 @@ function renderJobs(){
     h('div',{class:'jrem'},h('span',{},'เตือนส่ง Worker list ก่อนวันเริ่ม:'),
       h('label',{},c10,'10 วันทำงาน'),h('label',{},c7,'7 วันทำงาน'),h('label',{},'กำหนดเอง',cu,'วันทำงาน')),
     nt,
-    h('div',{class:'jrem'},h('span',{},'ไฟล์แนบ PDF (ใบ Quotation ฯลฯ):'),
-      e?attachRow(e):h('label',{class:'chip add'},'+ เลือกไฟล์ PDF',pf),e?null:pfl),
+    h('div',{},h('div',{class:'small'},'ไฟล์แนบ PDF'),
+      e?attachRow(e):h('div',{class:'pdirs'},['out','in'].map(d=>h('div',{class:'pdir '+d},
+        h('div',{class:'pdir-h'},h('b',{},(d==='out'?'📤 ':'📥 ')+PDIR[d].t),h('span',{class:'small'},' — '+PDIR[d].s)),
+        h('div',{class:'chips'},h('label',{class:'chip add'},'+ เลือกไฟล์ PDF',pick[d].inp),pick[d].lst))))),
     h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},
       h('button',{class:'pri',onclick:submit},e?'บันทึกการแก้ไข':'เพิ่มงาน'),
       e?h('button',{onclick:()=>{editId=null;renderJobs()}},'ยกเลิก'):(prefillStart?h('button',{onclick:()=>{prefillStart=null;renderJobs()}},'ล้างวันที่'):null)),
