@@ -195,6 +195,11 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .qno{font-size:13px;font-weight:600;color:var(--jacc)}
 #mdl a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .mini-cal{max-width:340px}
+.facbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.facbar select{font:inherit;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%;min-width:0;flex:1 1 180px}
+@media (min-width:700px){.facbar select{flex:0 1 320px}}
+.facbar.on select{border-color:var(--jacc);box-shadow:0 0 0 2px color-mix(in srgb,var(--jacc) 25%,transparent)}
+.facbar button{min-height:34px;padding:4px 12px}
 .cal-nav{display:flex;gap:4px;align-items:center}
 .cal-nav b{flex:1;text-align:center;font-size:14px}
 .cal-nav button{padding:2px 8px;min-height:28px;font-size:12px}
@@ -1035,12 +1040,29 @@ function focusJob(id){
   const el=document.querySelector(`[data-job="${id}"]`);
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}
 }
-let calSel=null;
+let calSel=null,facF=localStorage.getItem('jobFacF')||'';
+const NOFAC=' none';
+const facOk=j=>!facF||(facF===NOFAC?!(j.factory||'').trim():(j.factory||'').trim()===facF);
+const fJobs=()=>jobs.filter(facOk);
+function facFilterBar(){
+  const cnt={};let none=0;
+  for(const j of jobs){const f=(j.factory||'').trim();if(f)cnt[f]=(cnt[f]||0)+1;else none++}
+  const names=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,'th'));
+  if(facF&&facF!==NOFAC&&!cnt[facF]){facF='';localStorage.removeItem('jobFacF')}
+  const sel=h('select',{class:'facsel'},
+    h('option',{value:''},`ทุกโรงงาน (${jobs.length})`),
+    names.map(n=>h('option',{value:n},`${n} (${cnt[n]})`)),
+    none?h('option',{value:NOFAC},`ไม่ระบุโรงงาน (${none})`):null);
+  sel.value=facF;
+  sel.onchange=()=>{facF=sel.value;facF?localStorage.setItem('jobFacF',facF):localStorage.removeItem('jobFacF');calSel=null;renderJobs()};
+  return h('div',{class:'facbar'+(facF?' on':'')},h('span',{},'🏭 กรองโรงงาน:'),sel,
+    facF?h('button',{onclick:()=>{facF='';localStorage.removeItem('jobFacF');renderJobs()}},'✕ ล้าง'):null);
+}
 function calendarCard(){
   if(!calView){const n=new Date();calView=new Date(n.getFullYear(),n.getMonth(),1)}
   const y=calView.getFullYear(),m=calView.getMonth(),n=new Date(y,m+1,0).getDate(),t=todayKey();
   const itemsOf=k=>{const out=[];
-    for(const j of jobs){
+    for(const j of fJobs()){
       if(k>=j.start&&k<=(j.end||j.start))out.push({t:'j',j,st:k===j.start});
       for(const r of (j.rem||[])){const[st,due]=remState(j,r);if(due===k)out.push({t:'r',j,r,st})}
     }return out};
@@ -1189,6 +1211,7 @@ function renderJobs(){
     const pend={out:[...pick.out.inp.files],in:[...pick.in.inp.files]};editId=null;prefillStart=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
     for(const d of ['out','in'])if(pend[d].length)await addPdfs(j.id,pend[d],d);
   };
+  root.append(facFilterBar());
   root.append(calendarCard());
   root.append(h('div',{class:'jcard',id:'jform'},
     h('b',{},e?'แก้ไขงาน':'เพิ่มงานใน Schedule'),
@@ -1227,9 +1250,9 @@ function renderJobs(){
           h('button',{onclick:()=>{editId=j.id;renderJobs();window.scrollTo({top:0,behavior:'smooth'})}},'แก้ไข'),' · ',
           h('button',{onclick:async()=>{if(!confirm('ลบงาน "'+j.name+'"?'))return;j.deleted=true;await saveJob(j)}},'ลบ'))));
   };
-  const up=jobs.filter(j=>(j.end||j.start)>=t).sort((a,b)=>a.start<b.start?-1:1);
-  const past=jobs.filter(j=>(j.end||j.start)<t).sort((a,b)=>a.start>b.start?-1:1);
-  root.append(h('h3',{},'Timeline งาน'),up.length?h('div',{},up.map(card)):h('div',{class:'small'},'ยังไม่มีงานที่กำลังจะมาถึง'));
+  const up=fJobs().filter(j=>(j.end||j.start)>=t).sort((a,b)=>a.start<b.start?-1:1);
+  const past=fJobs().filter(j=>(j.end||j.start)<t).sort((a,b)=>a.start>b.start?-1:1);
+  root.append(h('h3',{},'Timeline งาน'+(facF?' · '+(facF===NOFAC?'ไม่ระบุโรงงาน':facF):'')),up.length?h('div',{},up.map(card)):h('div',{class:'small'},facF?'ไม่มีงานที่กำลังจะมาถึงของโรงงานนี้':'ยังไม่มีงานที่กำลังจะมาถึง'));
   if(past.length)root.append(h('details',{style:'margin-top:12px'},h('summary',{},`งานที่ผ่านไปแล้ว (${past.length})`),h('div',{style:'margin-top:10px'},past.map(card))));
 }
 function showTab(tn){
