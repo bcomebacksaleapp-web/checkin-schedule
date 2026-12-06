@@ -1,0 +1,12 @@
+# Sensitive documents (PO / Quotation / customer files) stay local only - never commit
+*.pdf
+*.PDF
+# App data exports / backups
+*.json
+!manifest.webmanifest
+backup*/
+data/
+# Screenshots and test output
+*.jpg
+*.jpeg
+iphone-test/
