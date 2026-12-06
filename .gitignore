@@ -1,3 +1,5 @@
 # ตัวไฟล์ PDF (PO / Quotation) เก็บเฉพาะในเครื่อง ห้ามขึ้น GitHub
 *.pdf
 *.PDF
+# ไฟล์คีย์เข้ารหัส PDF ห้ามขึ้น GitHub
+checkin-pdf-key*.json

@@ -201,6 +201,9 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 @media (min-width:700px){.facbar select{flex:0 1 320px}}
 .facbar.on select{border-color:var(--jacc);box-shadow:0 0 0 2px color-mix(in srgb,var(--jacc) 25%,transparent)}
 .facbar button{min-height:34px;padding:4px 12px}
+.facbar.sess{padding:8px 10px;border:1px dashed var(--line);border-radius:10px}
+.lockview{position:relative;min-height:calc(100vh - 150px);min-height:calc(100dvh - 150px);display:flex;align-items:center;justify-content:center;margin-top:10px;border:1px solid var(--line);border-radius:12px;background-color:var(--card);background-repeat:repeat;padding:16px;box-sizing:border-box}
+.lockcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 20px;max-width:340px;width:100%;text-align:center;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px #0003}
 .cal-nav{display:flex;gap:4px;align-items:center}
 .cal-nav b{flex:1;text-align:center;font-size:14px}
 .cal-nav button{padding:2px 8px;min-height:28px;font-size:12px}
@@ -557,7 +560,7 @@ function render(){
     const sel=h('select',{class:'st',title:'สถานะเริ่มงาน',onchange:async()=>{const x=days[k]||{date:k};x.status=sel.value;await save(x);render()}},
       ...[['','— สถานะ —'],['g','🟢 ปกติ'],['y','🟡 แจ้งเตือน'],['r','🔴 หยุด'],['b','🔵 พิเศษ']].map(([v,t])=>h('option',{value:v},t)));
     sel.value=es;
-    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'ฝน':''),sel,jobs.filter(j=>j.start===k).map(j=>h('div',{class:'jst',title:j.name},'เริ่มงาน: '+j.name))));
+    r2.append(h('th',{class:'d'+(we?' we':'')+(k===tk?' today':'')+(es?' s-'+es:''),'data-d':k},String(d),h('small',{},TH_D[dow]),h('span',{class:'rn'},r.rainTick?'ฝน':''),sel,(scheduleOpen()?jobs:[]).filter(j=>j.start===k).map(j=>h('div',{class:'jst',title:j.name},'เริ่มงาน: '+j.name))));
     // photo
     const t0=r.takenAt?new Date(r.takenAt):null;
     const late=!!(t0&&t0.getHours()*60+t0.getMinutes()>LATE_MIN);
@@ -1015,7 +1018,7 @@ function dueItems(){
   for(const j of jobs){if(t>j.start)continue;for(const r of (j.rem||[])){const[st,due]=remState(j,r);if(st==='due')out.push({j,r,due})}}
   return out.sort((a,b)=>a.due<b.due?-1:1);
 }
-function updBadge(){const n=dueItems().length;const b=document.getElementById('jbadge');if(b)b.textContent=n?String(n):''}
+function updBadge(){const n=scheduleOpen()?dueItems().length:0;const b=document.getElementById('jbadge');if(b)b.textContent=n?String(n):''}
 async function saveJob(j){
   j.updatedAt=Date.now();
   await putCache({key:'j:'+j.id,type:'job',lat:0,lng:0,data:j});
@@ -1033,26 +1036,50 @@ const PDIR={out:{t:'BPC → Customer',s:'เอกสารที่ BPC ส่�
 const fDir=f=>f.dir==='in'?'in':'out';
 const devId=()=>{let d=localStorage.getItem('devId');if(!d){d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);localStorage.setItem('devId',d)}return d};
 // ไฟล์ PDF ต้องอยู่เฉพาะเครื่องที่แนบ: ลบสำเนาที่แนบจากเครื่องอื่น (เช่นที่ซิงก์ลงมาจากเวอร์ชันเก่า) ออกจากเครื่องนี้
-async function purgeForeignPdfs(){
-  const me=devId();let n=0;
-  for(const c of cache){
-    if(c.type==='jfile'&&c.data&&c.data.url&&c.data.dev&&c.data.dev!==me){c.data.url='';await putCache(c);n++}
-  }
-  return n;
-}
+async function purgeForeignPdfs(){return 0} // ไฟล์ซิงก์แบบเข้ารหัสแล้ว ไม่ต้องลบสำเนาข้ามเครื่อง
 async function addPdfs(jobId,files,dir='out'){
+  const key=await ensureUnlocked();if(!key)return;
   let n=0;
   for(const f of files){
     if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast(f.name+' ไม่ใช่ไฟล์ PDF');continue}
     if(f.size>15e6){toast('ไฟล์ '+f.name+' ใหญ่เกิน 15MB');continue}
-    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,dir,dev:devId(),name:f.name,size:f.size,url});n++;
+    const enc=await aesEnc(key,await f.arrayBuffer());
+    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,dir,dev:devId(),name:f.name,size:f.size,enc});n++;
   }
   if(n)toast(`แนบ PDF (${PDIR[dir].t}) แล้ว ${n} ไฟล์`);
 }
 function focusJob(id){
   const el=document.querySelector(`[data-job="${id}"]`);
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}
+}
+const WM_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="95" text-anchor="middle" transform="rotate(-30 150 95)" fill="#94a3b8" fill-opacity="0.5" font-size="26" font-weight="700" font-family="sans-serif">LOCKED · ล็อก</text></svg>');
+function lockView(){
+  const meta=keyMeta();
+  return h('div',{class:'lockview',style:'background-image:url("'+WM_SVG+'")'},
+    h('div',{class:'lockcard'},
+      h('div',{style:'font-size:42px;line-height:1'},'🔒'),
+      h('b',{style:'font-size:18px'},'Schedule ถูกล็อก'),
+      h('div',{class:'small',style:'line-height:1.5'},meta
+        ?'ต้องเข้าสู่ระบบ (ไฟล์คีย์ JSON + รหัสผ่านเอกสาร) ก่อน จึงจะเห็นงานและไฟล์ PDF — ตอนนี้ใช้ได้เฉพาะแท็บ Check-in'
+        :'ยังไม่ได้ตั้งรหัสผ่านเอกสาร — ตั้งรหัสเพื่อเริ่มใช้ Schedule (ตอนนี้ใช้ได้เฉพาะแท็บ Check-in)'),
+      h('button',{class:'pri',onclick:async()=>{const k=await ensureUnlocked();if(k)unlockedRefresh()}},meta?'🔐 เข้าสู่ระบบ / ปลดล็อก':'🔐 ตั้งรหัสผ่านเอกสาร'),
+      h('button',{onclick:()=>showTab('ci')},'ไปแท็บ Check-in')));
+}
+function sessionBar(){
+  const d=autoDays(),presets=[1,7,14,30,60,90],isCustom=!presets.includes(d);
+  const sel=h('select',{class:'facsel'},presets.map(n=>h('option',{value:n},n===30?'1 เดือน (30 วัน)':n+' วัน')),h('option',{value:'custom'},'กำหนดเอง…'));
+  sel.value=isCustom?'custom':String(d);
+  const num=h('input',{type:'number',min:1,max:365,value:d,style:'width:84px'});
+  const unit=h('span',{},'วัน');
+  const show=v=>{num.style.display=v?'':'none';unit.style.display=v?'':'none'};show(isCustom);
+  const apply=n=>{n=Math.round(+n);if(!(n>=1&&n<=365)){toast('กำหนดได้ 1–365 วัน');return}localStorage.setItem('autoLogoutDays',String(n));toast('ตั้งออกจากระบบอัตโนมัติทุก '+n+' วัน');renderJobs()};
+  sel.onchange=()=>{if(sel.value==='custom'){show(true);num.focus()}else apply(sel.value)};
+  num.onchange=()=>apply(num.value);
+  const t=+localStorage.getItem('pwLoginAt');
+  const next=t?new Date(t+d*864e5).toLocaleDateString('th-TH-u-ca-gregory',{day:'numeric',month:'short',year:'numeric'}):'-';
+  return h('div',{class:'facbar sess'},h('span',{},'🔒 ออกจากระบบอัตโนมัติทุก'),sel,num,unit,
+    h('span',{class:'small'},'ครั้งถัดไป '+next),
+    h('button',{onclick:()=>{pdfKey=null;unlockedRefresh()}},'🔒 ล็อกตอนนี้'));
 }
 let calSel=null,facF=localStorage.getItem('jobFacF')||'';
 const NOFAC=' none';
@@ -1118,14 +1145,13 @@ function attachRow(j){
       h('div',{class:'pdir-h'},h('b',{},(d==='out'?'📤 ':'📥 ')+PDIR[d].t),h('span',{class:'small'},` (${fs.length})`+(fs.length?` · ✅ ${fs.filter(f=>f.verifiedAt).length}/${fs.length}`:''))),
       h('div',{class:'chips'},
         fs.map(f=>h('span',{class:'att'},
-          h('button',{class:'chip pdf'+(f.verifiedAt?' ok':''),onclick:()=>viewPdf(f)},(f.verifiedAt?'✅ ':'')+(f.url?'':'🔒 ')+f.name+(f.url?` (${Math.max(1,Math.round(f.size/1024))} KB)`:' (ไฟล์อยู่เครื่องอื่น)')),
-          h('button',{class:'chip pv'+(f.url?'':' off'),title:f.url?'Preview':'ไฟล์อยู่เครื่องอื่น — เปิดดูได้บนเครื่องที่แนบ',onclick:()=>viewPdf(f)},'👁 Preview'),
+          h('button',{class:'chip pdf'+(f.verifiedAt?' ok':''),onclick:()=>viewPdf(f)},(f.verifiedAt?'✅ ':'')+((f.enc||f.url)?'🔐 ':'🔒 ')+f.name+((f.enc||f.url)?` (${Math.max(1,Math.round(f.size/1024))} KB)`:' (ไฟล์อยู่เครื่องอื่น)')),
+          h('button',{class:'chip pv'+((f.enc||f.url)?'':' off'),title:(f.enc||f.url)?'Preview (ต้องใส่รหัสผ่านเอกสาร)':'ไฟล์อยู่เครื่องอื่น — เปิดดูได้บนเครื่องที่แนบ',onclick:()=>viewPdf(f)},'👁 Preview'),
           f.verifiedAt
             ?h('button',{class:'chip vf on',title:'ตรวจแล้วเมื่อ '+new Date(f.verifiedAt).toLocaleString('th-TH')+' — กดเพื่อยกเลิก',onclick:async()=>{if(!confirm('ยกเลิกสถานะ Verified ของ '+f.name+'?'))return;f.verifiedAt=0;await saveFile(f)}},'✅ Verified')
             :h('button',{class:'chip vf',title:'กดเมื่อตรวจเอกสารนี้แล้ว',onclick:async()=>{f.verifiedAt=Date.now();await saveFile(f);toast('✅ Verified: '+f.name)}},'☐ Verify'),
-          f.url?h('button',{class:'chip',title:'ลบสำเนาไฟล์ในเครื่องนี้ (เครื่องอื่นไม่ได้รับผล)',onclick:async()=>{if(!confirm('ลบสำเนาไฟล์ '+f.name+' ออกจากเครื่องนี้?\n(ชื่อไฟล์ยังอยู่ แต่เปิดดูไม่ได้บนเครื่องนี้ ถ้าไม่มีสำเนาที่อื่นไฟล์จะหายถาวร)'))return;f.url='';await saveFile(f);toast('ลบสำเนาในเครื่องนี้แล้ว')}},'🧹'):null,
           h('button',{class:'chip',title:'ย้ายไปอีกฝั่ง',onclick:async()=>{f.dir=d==='out'?'in':'out';await saveFile(f)}},'⇄'),
-          h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
+          h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';f.enc=null;await saveFile(f)}},'×'))),
         h('label',{class:'chip add'},'+ แนบ PDF '+PDIR[d].t,fin)));
   }));
 }
@@ -1139,9 +1165,153 @@ function loadPdfJs(){
   });
   return pdfjsP;
 }
+// ===== เข้ารหัส PDF (AES-GCM 256, คีย์จากรหัสผ่านเอกสารด้วย PBKDF2) — ซิงก์ข้ามเครื่องได้ แต่บน cloud เป็นข้อมูลเข้ารหัส =====
+const b64=u=>{let t='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)t+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(t)};
+const unb64=t=>{const x=atob(t),a=new Uint8Array(x.length);for(let i=0;i<x.length;i++)a[i]=x.charCodeAt(i);return a};
+let pdfKey=null,pdfKeySalt='';
+// คีย์เข้ารหัส = PBKDF2(รหัสผ่านเอกสาร + ความลับในไฟล์คีย์ JSON) — ต้องมีทั้ง "ไฟล์คีย์ JSON" และ "รหัสผ่าน" ถึงจะเปิดไฟล์ได้
+async function deriveKey(pw,salt,secret){
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw+'\u0000'+secret),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(salt),iterations:600000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function aesEnc(key,buf){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,buf);return{iv:b64(iv),ct:b64(ct)}}
+const aesDec=(key,o)=>crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct));
+const keyMeta=()=>{const c=cache.find(x=>x.key==='jf:_pdfkey');return c&&c.data&&!c.data.deleted?c.data:null};
+// ความลับจากไฟล์คีย์เก็บเฉพาะเครื่องนี้ (localStorage — ไม่ซิงก์ ไม่อยู่ในไฟล์สำรอง) และหมดอายุทุก 1 เดือน
+const kfLocal=()=>{try{return JSON.parse(localStorage.getItem('kfSecret')||'null')}catch{return null}};
+const autoDays=()=>{const d=+localStorage.getItem('autoLogoutDays');return d>=1&&d<=365?Math.round(d):30};
+const loginExpired=()=>{const t=+localStorage.getItem('pwLoginAt');return !!t&&Date.now()-t>autoDays()*864e5};
+const scheduleOpen=()=>!!pdfKey&&!loginExpired();
+const unlockedRefresh=()=>{renderJobs();updBadge();laterRender()};
+async function appLogout(auto){
+  pdfKey=null;pdfKeySalt='';
+  localStorage.removeItem('kfSecret');localStorage.removeItem('pwLoginAt');
+  try{
+    if(typeof fbAuth!=='undefined'&&fbAuth&&fbAuth.currentUser){
+      if(unsub)unsub();unsub=null;pushRemote=null;if(unsubJ)unsubJ();unsubJ=null;pushJob=null;if(unsubF)unsubF();unsubF=null;pushFile=null;
+      await fbAuth.signOut();setSyncLabel('ตั้งค่าซิงก์');
+    }
+  }catch{}
+  renderJobs();updBadge();laterRender();
+  if(auto){
+    const m=h('div',{id:'mdl'});
+    m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px'},
+      h('b',{},'🔒 ออกจากระบบอัตโนมัติ (ครบ '+autoDays()+' วัน)'),
+      h('div',{class:'small',style:'line-height:1.5'},'เพื่อความปลอดภัย ระบบออกจากระบบซิงก์และล็อกเอกสาร PDF แล้ว เข้าใช้ใหม่ด้วย: อีเมล/รหัสซิงก์ + ไฟล์คีย์ JSON + รหัสผ่านเอกสาร'),
+      h('button',{class:'pri',onclick:()=>m.remove()},'รับทราบ')));
+    document.body.append(m);
+  }
+}
+const checkMonthly=()=>{if(loginExpired())appLogout(true)};
+setInterval(checkMonthly,36e5);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMonthly()});
+setTimeout(checkMonthly,3000);
+// จำกัดการเดารหัส: ผิดได้ 5 ครั้ง แล้วล็อก 1/3/5/10/30/60 นาที (ระดับถัดไปทุกครั้งที่โดนล็อก รีเซ็ตเมื่อใส่ถูก)
+const LOCK_MIN=[1,3,5,10,30,60];
+const lockLeft=()=>Math.max(0,(+localStorage.getItem('pwLockUntil')||0)-Date.now());
+function pwFail(){
+  const f=(+localStorage.getItem('pwFails')||0)+1,lv=+localStorage.getItem('pwLevel')||0;
+  if(f>=5){const m=LOCK_MIN[Math.min(lv,LOCK_MIN.length-1)];localStorage.setItem('pwLockUntil',Date.now()+m*60000);localStorage.setItem('pwLevel',lv+1);localStorage.setItem('pwFails',0);return{locked:m}}
+  localStorage.setItem('pwFails',f);return{left:5-f};
+}
+const pwOk=()=>['pwFails','pwLevel','pwLockUntil'].forEach(k=>localStorage.removeItem(k));
+const fmtLeft=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function downloadKeyFile(kf){
+  const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(kf,null,2)],{type:'application/json'})),download:'checkin-pdf-key.json'});
+  document.body.append(a);a.click();setTimeout(()=>a.remove(),500);
+}
+function askPassword(){
+  return new Promise(resolve=>{
+    let meta=keyMeta();
+    const local=kfLocal();
+    if(meta&&local&&local.kid!==meta.kid){localStorage.removeItem('kfSecret')} // ไฟล์คีย์เดิมไม่ตรงกับระบบบน cloud
+    const kfOk=!!(meta&&kfLocal()&&kfLocal().kid===meta.kid);
+    const mode=!meta?'setup':(kfOk?'unlock':'login');
+    if(mode==='setup'&&pushFile&&!sync.last){toast('กำลังเชื่อมต่อ cloud — รอสักครู่แล้วลองใหม่ (กันตั้งรหัสซ้ำซ้อนกับเครื่องอื่น)');return resolve(null)}
+    const m=h('div',{id:'mdl'});let timer=null;
+    const done=v=>{clearInterval(timer);m.remove();resolve(v)};
+    const pw=h('input',{type:'password',placeholder:mode==='setup'?'ตั้งรหัสผ่านเอกสาร (อย่างน้อย 6 ตัว)':'รหัสผ่านเอกสาร',autocomplete:'off'});
+    const pw2=mode==='setup'?h('input',{type:'password',placeholder:'ยืนยันรหัสผ่านอีกครั้ง',autocomplete:'off'}):null;
+    const kfIn=mode==='login'?h('input',{type:'file',accept:'application/json,.json'}):null;
+    const msg=h('div',{class:'small',style:'min-height:1.4em;line-height:1.4'});
+    const ok=h('button',{type:'submit',class:'pri'},mode==='setup'?'ตั้งรหัสและเข้ารหัส':(mode==='login'?'เข้าสู่ระบบ':'ปลดล็อก'));
+    const err=t=>{msg.style.color='#dc2626';msg.textContent=t};
+    const tick=()=>{const L=lockLeft();if(L>0){ok.disabled=true;pw.disabled=true;err('ใส่รหัสผิดเกินกำหนด — ล็อกอยู่ เหลือ '+fmtLeft(L))}else if(pw.disabled){ok.disabled=false;pw.disabled=false;msg.textContent='';msg.style.color=''}};
+    if(mode!=='setup'){tick();timer=setInterval(tick,500)}
+    const form=h('form',{onsubmit:async e=>{
+      e.preventDefault();if(lockLeft()>0){tick();return}if(ok.disabled)return;ok.disabled=true;msg.style.color='';msg.textContent='กำลังตรวจสอบ…';
+      try{
+        if(mode==='setup'){
+          if(pw.value.length<6)return err('รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
+          if(pw.value!==pw2.value)return err('รหัสผ่านสองช่องไม่ตรงกัน');
+          const salt=b64(crypto.getRandomValues(new Uint8Array(16))),kid=b64(crypto.getRandomValues(new Uint8Array(9))),secret=b64(crypto.getRandomValues(new Uint8Array(32)));
+          const key=await deriveKey(pw.value,salt,secret);
+          await saveFile({id:'_pdfkey',jobId:'_meta',name:'_pdfkey',size:0,salt,kid,check:await aesEnc(key,new TextEncoder().encode('pdfkey-ok'))});
+          localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()));
+          pdfKey=key;pdfKeySalt=salt;pwOk();
+          const kf={type:'checkin-pdf-key',version:1,kid,secret,created:new Date().toISOString(),note:'เก็บไฟล์นี้เป็นความลับ ใช้คู่กับรหัสผ่านเอกสารเพื่อเข้าใช้บนเครื่องอื่น ห้ามอัปโหลดขึ้น GitHub'};
+          downloadKeyFile(kf);
+          form.replaceChildren(
+            h('b',{},'✅ ตั้งรหัสสำเร็จ — เก็บไฟล์คีย์ให้ดี'),
+            h('div',{class:'small',style:'line-height:1.5'},'ดาวน์โหลดไฟล์ checkin-pdf-key.json แล้ว ต้องมีไฟล์นี้คู่กับรหัสผ่าน ถึงจะเปิด PDF บนเครื่องอื่นได้ และใช้ใหม่หลังออกจากระบบอัตโนมัติตามรอบที่ตั้งไว้ (ปกติทุก 30 วัน ปรับได้ในแท็บ Schedule) ⚠️ ถ้าไฟล์คีย์หายหรือลืมรหัส กู้ไฟล์ PDF ไม่ได้'),
+            h('button',{type:'button',onclick:()=>downloadKeyFile(kf)},'ดาวน์โหลดไฟล์คีย์อีกครั้ง'),
+            h('button',{type:'button',class:'pri',onclick:()=>done(key)},'ฉันเก็บไฟล์คีย์ไว้แล้ว'));
+          return;
+        }
+        let secret,kid=meta.kid;
+        if(mode==='login'){
+          const f=kfIn.files[0];if(!f)return err('เลือกไฟล์คีย์ JSON ก่อน');
+          let j;try{j=JSON.parse(await f.text())}catch{return err('ไฟล์คีย์ไม่ใช่ JSON ที่ถูกต้อง')}
+          if(!j||j.type!=='checkin-pdf-key'||!j.secret)return err('นี่ไม่ใช่ไฟล์คีย์ของระบบนี้');
+          if(j.kid!==meta.kid)return err('ไฟล์คีย์นี้ไม่ตรงกับระบบเอกสารบน cloud (คนละชุดกัน)');
+          secret=j.secret;
+        }else secret=kfLocal().secret;
+        const key=await deriveKey(pw.value,meta.salt,secret);let good=false;
+        try{good=new TextDecoder().decode(await aesDec(key,meta.check))==='pdfkey-ok'}catch{}
+        if(good){
+          if(mode==='login'){localStorage.setItem('kfSecret',JSON.stringify({kid,secret}));localStorage.setItem('pwLoginAt',String(Date.now()))}
+          pdfKey=key;pdfKeySalt=meta.salt;pwOk();done(key);return;
+        }
+        const r=pwFail();pw.value='';
+        if(r.locked){tick();toast('ใส่รหัสผิด 5 ครั้ง — ล็อก '+r.locked+' นาที')}
+        else err('รหัสผ่านไม่ถูกต้อง — เหลืออีก '+r.left+' ครั้งก่อนถูกล็อก');
+      }finally{if(document.body.contains(m)&&lockLeft()<=0&&form.contains(ok)){ok.disabled=false}}
+    }},
+      h('b',{},mode==='setup'?'🔐 ตั้งรหัสผ่านเอกสาร PDF':(mode==='login'?'🔐 เข้าสู่ระบบเอกสาร PDF':'🔐 ใส่รหัสผ่านเอกสาร')),
+      h('div',{class:'small',style:'line-height:1.5'},mode==='setup'
+        ?'ไฟล์ PDF (PO / Quotation) จะถูกเข้ารหัสก่อนบันทึกและก่อนขึ้น cloud ระบบจะสร้าง "ไฟล์คีย์ JSON" ให้ดาวน์โหลด ต้องใช้คู่กับรหัสผ่านทุกเครื่อง ⚠️ ถ้าลืมรหัสหรือไฟล์คีย์หาย กู้ไฟล์ไม่ได้'
+        :(mode==='login'?'เครื่องนี้ยังไม่ได้เข้าสู่ระบบเอกสาร (หรือออกจากระบบอัตโนมัติครบรอบที่ตั้งไว้) — เลือกไฟล์คีย์ JSON แล้วใส่รหัสผ่านเอกสาร'
+        :'ต้องใส่รหัสเพื่อเปิดดูหรือแนบไฟล์ PDF (ใส่ผิดได้ 5 ครั้ง แล้วระบบจะล็อกชั่วคราว)')),
+      kfIn?h('label',{class:'small'},'ไฟล์คีย์ JSON',kfIn):null,
+      pw,pw2,msg,
+      h('div',{style:'display:flex;gap:8px'},ok,h('button',{type:'button',onclick:()=>done(null)},'ยกเลิก')));
+    m.append(form);document.body.append(m);setTimeout(()=>pw.focus(),50);
+  });
+}
+async function ensureUnlocked(){
+  checkMonthly();
+  const meta=keyMeta();
+  if(!loginExpired()&&pdfKey&&meta&&pdfKeySalt===meta.salt)return pdfKey;
+  pdfKey=null;
+  const key=await askPassword();
+  if(key)migrateLegacyPdfs(key);
+  return key;
+}
+async function encryptFileRec(f,key){
+  const buf=await (await fetch(f.url)).arrayBuffer();
+  f.enc=await aesEnc(key,buf);f.url='';await saveFile(f);
+}
+async function migrateLegacyPdfs(key){ // ไฟล์เก่าที่ยังเป็นข้อมูลดิบในเครื่อง -> เข้ารหัส (แล้วซิงก์ขึ้น cloud แบบเข้ารหัส)
+  let n=0;
+  for(const c of cache.slice())if(c.type==='jfile'&&c.data&&c.data.url&&!c.data.enc&&!c.data.deleted){try{await encryptFileRec(c.data,key);n++}catch{}}
+  if(n)toast('เข้ารหัสไฟล์เดิมแล้ว '+n+' ไฟล์');
+}
 async function viewPdf(f){
-  if(!f.url){toast('ตัวไฟล์ PDF เก็บไว้เฉพาะเครื่องที่แนบ — เปิดดูได้บนเครื่องนั้น');return}
-  previewPdf(f.name,await (await fetch(f.url)).blob());
+  if(!f.enc&&!f.url){toast('ไฟล์นี้ยังไม่ได้ซิงก์ลงมาที่เครื่องนี้ — เชื่อมต่ออินเทอร์เน็ตและรอสักครู่');return}
+  const key=await ensureUnlocked();if(!key)return;
+  if(!f.enc&&f.url)await encryptFileRec(f,key);
+  let buf;try{buf=await aesDec(key,f.enc)}catch{toast('ถอดรหัสไม่ได้ — รหัสผ่านไม่ตรงกับตอนเข้ารหัสไฟล์นี้');return}
+  previewPdf(f.name,new Blob([buf],{type:'application/pdf'}));
 }
 async function previewPdf(name,blob){
   const u=URL.createObjectURL(blob);
@@ -1188,6 +1358,7 @@ function renderJobs(){
   purgeForeignPdfs().then(n=>{if(n)renderJobs()});
   const root=document.getElementById('jobs');if(!root||root.style.display!=='block')return;
   root.textContent='';
+  if(!scheduleOpen()){root.append(lockView());return}
   const t=todayKey();
   const al=dueItems();
   root.append(h('div',{class:'jcard '+(al.length?'al':'ok')},
@@ -1227,6 +1398,7 @@ function renderJobs(){
     const pend={out:[...pick.out.inp.files],in:[...pick.in.inp.files]};editId=null;prefillStart=null;await saveJob(j);toast(e?'บันทึกการแก้ไขแล้ว':'เพิ่มงานแล้ว');
     for(const d of ['out','in'])if(pend[d].length)await addPdfs(j.id,pend[d],d);
   };
+  root.append(sessionBar());
   root.append(facFilterBar());
   root.append(calendarCard());
   root.append(h('div',{class:'jcard',id:'jform'},
