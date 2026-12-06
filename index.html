@@ -786,7 +786,7 @@ function startSync(user){
   };
   if(unsubJ)unsubJ();if(unsubF)unsubF();
   [pushJob,unsubJ]=syncColl(db,user.uid,'jobs','job','j:',()=>{loadJobs();renderJobs();updBadge();laterRender()});
-  [pushFile,unsubF]=syncColl(db,user.uid,'files','jfile','jf:',()=>renderJobs(),['url']); // ตัว PDF อยู่เฉพาะเครื่อง
+  [pushFile,unsubF]=syncColl(db,user.uid,'files','jfile','jf:',()=>{purgeForeignPdfs().then(()=>renderJobs())},['url']); // ตัว PDF อยู่เฉพาะเครื่อง
   if(unsub)unsub();
   let first=true,gotServer=false;
   setTimeout(()=>{if(!gotServer&&pushRemote){sync.err=fbMsg({code:'timeout',message:'โหลดข้อมูลจาก cloud ไม่ได้ภายใน 20 วินาที'});updSync();toast(sync.err)}},20000);
@@ -1031,13 +1031,22 @@ async function saveFile(f){
 const jobFiles=id=>cache.filter(c=>c.type==='jfile'&&c.data&&c.data.jobId===id&&!c.data.deleted).map(c=>c.data);
 const PDIR={out:{t:'BPC → Customer',s:'เอกสารที่ BPC ส่งให้ลูกค้า เช่น Quotation'},in:{t:'Customer → BPC',s:'เอกสารที่ลูกค้าส่งมา เช่น PO, Worker list form'}};
 const fDir=f=>f.dir==='in'?'in':'out';
+const devId=()=>{let d=localStorage.getItem('devId');if(!d){d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);localStorage.setItem('devId',d)}return d};
+// ไฟล์ PDF ต้องอยู่เฉพาะเครื่องที่แนบ: ลบสำเนาที่แนบจากเครื่องอื่น (เช่นที่ซิงก์ลงมาจากเวอร์ชันเก่า) ออกจากเครื่องนี้
+async function purgeForeignPdfs(){
+  const me=devId();let n=0;
+  for(const c of cache){
+    if(c.type==='jfile'&&c.data&&c.data.url&&c.data.dev&&c.data.dev!==me){c.data.url='';await putCache(c);n++}
+  }
+  return n;
+}
 async function addPdfs(jobId,files,dir='out'){
   let n=0;
   for(const f of files){
     if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast(f.name+' ไม่ใช่ไฟล์ PDF');continue}
     if(f.size>15e6){toast('ไฟล์ '+f.name+' ใหญ่เกิน 15MB');continue}
     const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,dir,name:f.name,size:f.size,url});n++;
+    await saveFile({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),jobId,dir,dev:devId(),name:f.name,size:f.size,url});n++;
   }
   if(n)toast(`แนบ PDF (${PDIR[dir].t}) แล้ว ${n} ไฟล์`);
 }
@@ -1114,6 +1123,7 @@ function attachRow(j){
           f.verifiedAt
             ?h('button',{class:'chip vf on',title:'ตรวจแล้วเมื่อ '+new Date(f.verifiedAt).toLocaleString('th-TH')+' — กดเพื่อยกเลิก',onclick:async()=>{if(!confirm('ยกเลิกสถานะ Verified ของ '+f.name+'?'))return;f.verifiedAt=0;await saveFile(f)}},'✅ Verified')
             :h('button',{class:'chip vf',title:'กดเมื่อตรวจเอกสารนี้แล้ว',onclick:async()=>{f.verifiedAt=Date.now();await saveFile(f);toast('✅ Verified: '+f.name)}},'☐ Verify'),
+          f.url?h('button',{class:'chip',title:'ลบสำเนาไฟล์ในเครื่องนี้ (เครื่องอื่นไม่ได้รับผล)',onclick:async()=>{if(!confirm('ลบสำเนาไฟล์ '+f.name+' ออกจากเครื่องนี้?\n(ชื่อไฟล์ยังอยู่ แต่เปิดดูไม่ได้บนเครื่องนี้ ถ้าไม่มีสำเนาที่อื่นไฟล์จะหายถาวร)'))return;f.url='';await saveFile(f);toast('ลบสำเนาในเครื่องนี้แล้ว')}},'🧹'):null,
           h('button',{class:'chip',title:'ย้ายไปอีกฝั่ง',onclick:async()=>{f.dir=d==='out'?'in':'out';await saveFile(f)}},'⇄'),
           h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
         h('label',{class:'chip add'},'+ แนบ PDF '+PDIR[d].t,fin)));
@@ -1175,6 +1185,7 @@ async function previewPdf(name,blob){
   }
 }
 function renderJobs(){
+  purgeForeignPdfs().then(n=>{if(n)renderJobs()});
   const root=document.getElementById('jobs');if(!root||root.style.display!=='block')return;
   root.textContent='';
   const t=todayKey();
