@@ -170,6 +170,9 @@ textarea.on{background:var(--crit);border-color:var(--critln);color:var(--red)}
 .pdir.in .chip.pv{background:#0d9488;border-color:#0d9488}
 .pdir.in .chip.pdf{border-color:#0d9488;color:#0d9488}
 .pdir-h{font-size:13px}
+.chip.vf{border-color:#16a34a;color:#16a34a;font-weight:600}
+.chip.vf.on{background:#16a34a;color:#fff}
+.chip.pdf.ok{border-color:#16a34a!important;color:#16a34a!important}
 .chip.pv{background:var(--jacc);color:#fff;border-color:var(--jacc)}
 #mdl.pdfv{padding:0;align-items:stretch;justify-content:stretch}
 .pdfv-box{background:var(--card);width:100%;height:100%;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
@@ -1073,11 +1076,14 @@ function attachRow(j){
     fin.onchange=()=>addPdfs(j.id,[...fin.files],d);
     const fs=all.filter(f=>fDir(f)===d);
     return h('div',{class:'pdir '+d},
-      h('div',{class:'pdir-h'},h('b',{},(d==='out'?'📤 ':'📥 ')+PDIR[d].t),h('span',{class:'small'},` (${fs.length})`)),
+      h('div',{class:'pdir-h'},h('b',{},(d==='out'?'📤 ':'📥 ')+PDIR[d].t),h('span',{class:'small'},` (${fs.length})`+(fs.length?` · ✅ ${fs.filter(f=>f.verifiedAt).length}/${fs.length}`:''))),
       h('div',{class:'chips'},
         fs.map(f=>h('span',{class:'att'},
-          h('button',{class:'chip pdf',onclick:()=>viewPdf(f)},f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
+          h('button',{class:'chip pdf'+(f.verifiedAt?' ok':''),onclick:()=>viewPdf(f)},(f.verifiedAt?'✅ ':'')+f.name+` (${Math.max(1,Math.round(f.size/1024))} KB)`),
           h('button',{class:'chip pv',title:'Preview',onclick:()=>viewPdf(f)},'👁 Preview'),
+          f.verifiedAt
+            ?h('button',{class:'chip vf on',title:'ตรวจแล้วเมื่อ '+new Date(f.verifiedAt).toLocaleString('th-TH')+' — กดเพื่อยกเลิก',onclick:async()=>{if(!confirm('ยกเลิกสถานะ Verified ของ '+f.name+'?'))return;f.verifiedAt=0;await saveFile(f)}},'✅ Verified')
+            :h('button',{class:'chip vf',title:'กดเมื่อตรวจเอกสารนี้แล้ว',onclick:async()=>{f.verifiedAt=Date.now();await saveFile(f);toast('✅ Verified: '+f.name)}},'☐ Verify'),
           h('button',{class:'chip',title:'ย้ายไปอีกฝั่ง',onclick:async()=>{f.dir=d==='out'?'in':'out';await saveFile(f)}},'⇄'),
           h('button',{class:'chip',title:'ลบไฟล์',onclick:async()=>{if(!confirm('ลบไฟล์ '+f.name+'?'))return;f.deleted=true;f.url='';await saveFile(f)}},'×'))),
         h('label',{class:'chip add'},'+ แนบ PDF '+PDIR[d].t,fin)));
