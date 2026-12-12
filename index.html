@@ -357,6 +357,7 @@ input.tn,.wrap textarea{font-size:var(--tnfs)!important}
 <div>🔵 <b>พิเศษ</b> — งานพิเศษ / เปลี่ยนแผน เช่น OT ตรวจพิเศษ → ต้องใส่หมายเหตุ</div>
 </details>
 <button id="latest">ไปวันล่าสุดที่มีรูป</button>
+<button id="uplogb">ตรวจอัปรูป</button>
 </div>
 <div class="wrap"><table id="tbl"></table></div>
 <div id="sum"></div>
@@ -492,17 +493,40 @@ function wxCell(el,w,k){
 }
 
 /* ---------- upload ---------- */
+// บันทึกขั้นตอนการอัปรูปไว้ในเครื่อง (ปุ่ม "ตรวจอัปรูป") ใช้หาสาเหตุบนเครื่องจริงที่จำลองไม่ได้
+const getUpLog=()=>{try{return JSON.parse(localStorage.getItem('upLog')||'[]')}catch(e){return[]}};
+function upLog(t){try{const n=new Date();localStorage.setItem('upLog',JSON.stringify([...getUpLog(),`${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())} ${t}`].slice(-40)))}catch(e){}}
+const errText=e=>((e&&e.name)||'Error')+': '+((e&&e.message)||String(e));
+function upCheck(k){ // หลังอัป 5 วินาที: รูปยังอยู่ในข้อมูลและแสดงบนจอจริงไหม
+  setTimeout(()=>{
+    const r=days[k]||{},img=document.querySelector(`.photo img[alt="${k}"]`);
+    upLog(`หลัง 5 วิ ${k}: ข้อมูล=${r.photo?'มีรูป':(r.photoSig?'มีแต่ลายเซ็นรูป':'ไม่มีรูป')} จอ=${img?img.naturalWidth+'x'+img.naturalHeight+' กรอบ '+img.clientWidth+'x'+img.clientHeight:'ไม่พบ'}`);
+  },5000);
+}
+function upLogDialog(){
+  const txt=['แอป '+APP_VER,navigator.userAgent,...getUpLog()].join('\n');
+  const m=h('div',{id:'mdl'});
+  m.append(h('div',{style:'background:var(--card);padding:16px;border-radius:12px;width:min(440px,100%);max-height:85vh;display:flex;flex-direction:column;gap:8px'},
+    h('b',{},'บันทึกการอัปรูป'),
+    h('pre',{style:'overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:0;min-height:80px'},txt),
+    h('button',{class:'pri',onclick:async()=>{try{await navigator.clipboard.writeText(txt);toast('คัดลอกแล้ว')}catch(e){toast('คัดลอกไม่ได้ — แคปหน้าจอแทน')}}},'คัดลอก'),
+    h('button',{onclick:()=>m.remove()},'ปิด')));
+  document.body.append(m);
+}
 async function shrink(file){
   let bmp;
   try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
   catch(e){
     const u=URL.createObjectURL(file);
+    upLog('createImageBitmap ไม่ได้ '+errText(e)+' → ใช้ <img>');
     try{bmp=new Image();bmp.src=u;await bmp.decode()}finally{URL.revokeObjectURL(u)}
   }
   const s=Math.min(1,1280/Math.max(bmp.width,bmp.height));
   const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
-  return c.toDataURL('image/jpeg',.82);
+  const out=c.toDataURL('image/jpeg',.82);
+  upLog(`ย่อ ${bmp.width}x${bmp.height} → ${c.width}x${c.height} ยาว ${out.length}`);
+  return out;
 }
 async function handleFile(file,dateKey){
   let ex={};try{ex=await exifr.parse(file,{gps:true})||{}}catch(e){}
@@ -516,6 +540,7 @@ async function handleFile(file,dateKey){
   delete rec.photoSig;
   delete rec.factory;autoFac(rec);
   await save(rec);
+  upLog(`บันทึกลงวันที่ ${date} (วันถ่าย ${tk} จาก ${dt?'EXIF':'ไฟล์'}${dateKey?', เลือกช่อง':''})`);
   if(dateKey&&tk!==dateKey&&dt)toast(`รูปนี้ถ่ายวันที่ ${tk} แต่บันทึกลงช่อง ${dateKey} ตามที่เลือก`);
   if(lat==null)toast('ไม่พบพิกัดใน EXIF — กด "ใส่พิกัด" เพื่อวางพิกัด/ลิงก์ Google Maps');
   if(lat!=null){resolvePlace(lat,lng).then(async p=>{if(p){const r=days[date];if(r&&r.lat===lat){r.place=p;await save(r);render()}}})}
@@ -524,12 +549,13 @@ async function handleFile(file,dateKey){
 async function handleFiles(files,dateKey){
   let last=null,bad=[];
   for(const f of [...files]){
+    upLog(`ไฟล์ ${f.name} ชนิด=${f.type||'-'} ขนาด=${f.size}`);
     // ไฟล์จากแอป Files บน iPhone อาจไม่บอกชนิด (type ว่าง) — ดูจากนามสกุลด้วย
-    if(!f.type.startsWith('image/')&&!/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name)){bad.push(f.name);continue}
-    try{last=await handleFile(f,dateKey)}catch(e){console.warn(f.name,e);bad.push(f.name)}}
+    if(!f.type.startsWith('image/')&&!/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name)){bad.push(f.name);upLog('ข้าม: ไม่ใช่ไฟล์รูป');continue}
+    try{last=await handleFile(f,dateKey)}catch(e){console.warn(f.name,e);upLog('ผิดพลาด '+errText(e));bad.push(f.name)}}
   if(last){const[y,m]=last.split('-').map(Number);view=new Date(y,m-1,1);}
   render();
-  if(last)showDay(last);
+  if(last){showDay(last);upCheck(last)}
   if(bad.length)toast('อ่านรูปไม่ได้: '+bad.join(', '));
 }
 // เลื่อนตารางไปคอลัมน์ของวันนั้น (จอมือถือเห็นทีละวัน ถ้าไม่เลื่อนจะดูเหมือนรูปไม่ขึ้น)
@@ -553,8 +579,8 @@ async function editCoord(date){
 
 /* ---------- render ---------- */
 const one=document.getElementById('one');let target=null;
-one.onchange=async()=>{if(one.files.length&&target)await handleFiles(one.files,target);one.value=''};
-function pickFor(date){target=date;one.click()}
+one.onchange=async()=>{upLog(`เลือกรูปแล้ว ${one.files.length} ไฟล์ ช่อง ${target}`);if(one.files.length&&target)await handleFiles(one.files,target);one.value=''};
+function pickFor(date){target=date;upLog('เปิดตัวเลือกรูป ช่อง '+date);one.click()}
 
 function render(){
   const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate(),tk=todayKey();
@@ -1013,7 +1039,8 @@ document.getElementById('syncb').onclick=()=>{if(pushRemote)syncDialog();else sy
 document.getElementById('prev').onclick=()=>{if(view.getMonth()>0){view=new Date(view.getFullYear(),view.getMonth()-1,1);render()}};
 document.getElementById('next').onclick=()=>{if(view.getMonth()<11){view=new Date(view.getFullYear(),view.getMonth()+1,1);render()}};
 document.getElementById('today').onclick=()=>{view=new Date();view.setDate(1);render()};
-document.getElementById('bulk').onchange=async e=>{await handleFiles(e.target.files,null);e.target.value=''};
+document.getElementById('uplogb').onclick=upLogDialog;
+document.getElementById('bulk').onchange=async e=>{upLog(`ปุ่มอัพรูปรวม: ${e.target.files.length} ไฟล์`);await handleFiles(e.target.files,null);e.target.value=''};
 document.getElementById('lb').onclick=e=>e.currentTarget.style.display='none';
 /* ---------- Schedule งาน ---------- */
 const parseD=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
@@ -1501,7 +1528,7 @@ function applySkin(){
 }
 
 /* ---------- About app (เวลาแก้โค้ด ให้เปลี่ยน APP_VER ให้ตรงกับ V ใน sw.js) ---------- */
-const APP_VER='v49',APP_BUILD='2026-12-01';
+const APP_VER='v67',APP_BUILD='2026-12-12';
 const APP_LOG=[
   ['v49','ดึงรูป: iPhone ดึงจาก cloud โดยตรง, คอมอ่านจากเครื่องก่อน'],
   ['v48','แก้รูปไม่มาในเครื่องใหม่/Home Screen: ดึงรูปจาก server + ซ่อมรูปที่หายอัตโนมัติ'],
