@@ -493,7 +493,12 @@ function wxCell(el,w,k){
 
 /* ---------- upload ---------- */
 async function shrink(file){
-  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+  let bmp;
+  try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
+  catch(e){
+    const u=URL.createObjectURL(file);
+    try{bmp=new Image();bmp.src=u;await bmp.decode()}finally{URL.revokeObjectURL(u)}
+  }
   const s=Math.min(1,1280/Math.max(bmp.width,bmp.height));
   const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
@@ -517,11 +522,22 @@ async function handleFile(file,dateKey){
   return date;
 }
 async function handleFiles(files,dateKey){
-  let last=null;
-  for(const f of files){if(!f.type.startsWith('image/'))continue;
-    try{last=await handleFile(f,dateKey)}catch(e){toast('อ่านรูปไม่ได้: '+f.name)}}
+  let last=null,bad=[];
+  for(const f of [...files]){
+    // ไฟล์จากแอป Files บน iPhone อาจไม่บอกชนิด (type ว่าง) — ดูจากนามสกุลด้วย
+    if(!f.type.startsWith('image/')&&!/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name)){bad.push(f.name);continue}
+    try{last=await handleFile(f,dateKey)}catch(e){console.warn(f.name,e);bad.push(f.name)}}
   if(last){const[y,m]=last.split('-').map(Number);view=new Date(y,m-1,1);}
   render();
+  if(last)showDay(last);
+  if(bad.length)toast('อ่านรูปไม่ได้: '+bad.join(', '));
+}
+// เลื่อนตารางไปคอลัมน์ของวันนั้น (จอมือถือเห็นทีละวัน ถ้าไม่เลื่อนจะดูเหมือนรูปไม่ขึ้น)
+function showDay(k){
+  requestAnimationFrame(()=>{
+    const th=document.querySelector(`th[data-d="${k}"]`),w=document.querySelector('.wrap'),lb=document.querySelector('th.lbl');
+    if(th)w.scrollTo({left:Math.max(0,th.offsetLeft-(lb?lb.offsetWidth:0)),behavior:'smooth'});
+  });
 }
 function parseCoord(s){
   let m=s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/(-?\d+\.\d+)[\s,]+(-?\d+\.\d+)/);
